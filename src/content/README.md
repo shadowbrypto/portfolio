@@ -30,7 +30,8 @@ Pictures are named in the JSON by file name only (`"fuji.jpg"`), never with the 
 - `name`: on the cover's label and in the browser tab. `short`: as the greeting says it.
 - `headline`: the first sentence of About Me. `city`: where you are.
 - `photo`: your photograph, in `public/about/` (optional). `caption`: the words under it (optional).
-- `links`: a list of `{ "label", "href" }`. GitHub, LinkedIn, Instagram, X and Email get their own sign. A link
+- `links`: a list of `{ "label", "href" }`. `href` is just the username for GitHub, LinkedIn, Instagram and X, or
+  just the email address for Email; the site makes the full link (a whole address works too). GitHub, LinkedIn, Instagram, X and Email get their own sign. A link
   with an empty `href` is shown on About Me as a placeholder and cannot be clicked.
 
 ### work.json

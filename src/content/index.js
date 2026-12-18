@@ -6,6 +6,7 @@ import photos from "./photos.json"
 import coffees from "./coffee.json"
 
 export { profile, photos, coffees }
+export { linkHref } from "./links"
 export const { jobs, projects } = work
 
 // Where each kind of picture is kept, under public/.

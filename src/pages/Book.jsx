@@ -5,7 +5,7 @@ import paperCss from "../book/paper.css?inline"
 import bookCss from "../book/book.css?inline"
 import { layPaper, still, takeUpPen } from "../book/paper"
 import { mountBook } from "../book/engine"
-import { jobs, portraitUrl, profile, projects, shotUrl } from "../content"
+import { jobs, linkHref, portraitUrl, profile, projects, shotUrl } from "../content"
 import CoffeeMap, { CoffeeNote } from "./CoffeeMap"
 import { PhotoPrint, PhotoSheet } from "./Photos"
 
@@ -26,8 +26,6 @@ const turnedOf = (pathname) => Math.max(0, SPREADS.findIndex((s) => s.path === p
 
 // The sign each link is shown with, picked by a word in its label (Phosphor, fill).
 const WAYS = [["mail", EnvelopeSimple], ["github", GithubLogo], ["linkedin", LinkedinLogo], ["instagram", InstagramLogo], ["twitter", XLogo], ["x.com", XLogo]]
-// At the foot of the Coffee page only links that lead somewhere are shown.
-const links = profile.links.filter((link) => link.href)
 // Each bookmark wears one of the four drawings my sister made.
 const MARK_ART = { "About Me": "rings", Work: "petals", Photos: "cells", Coffee: "steps" }
 
@@ -125,8 +123,9 @@ const Leaves = memo(function Leaves() {
                 const Sign = WAYS.find(([word]) => link.label.toLowerCase().includes(word))?.[1] || ArrowUpRight
                 const slip = <span className="lie" style={{ "--lean": `${[-4, 2.5, -1.5, 3.5][k % 4]}deg`, "--drop": `${[0, 8, -3, 6][k % 4]}px` }}><Sign weight="fill" size={19} aria-hidden="true" />{link.label}</span>
                 // A slip with no address yet is a placeholder, not a link.
-                return link.href
-                  ? <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">{slip}</a>
+                const href = linkHref(link)
+                return href
+                  ? <a key={link.label} href={href} target="_blank" rel="noopener noreferrer">{slip}</a>
                   : <span key={link.label}>{slip}</span>
               })}
             </p>
@@ -175,10 +174,6 @@ const Leaves = memo(function Leaves() {
           <div className="writeback">
             <p>Want to work on something together? <span className="offer"><Coffee weight="fill" size={20} aria-hidden="true" />The first coffee is on me.</span></p>
             <p className="links">
-              {links.map((link) => {
-                const Sign = WAYS.find(([word]) => link.label.toLowerCase().includes(word))?.[1] || ArrowUpRight
-                return <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer"><Sign weight="fill" size={19} aria-hidden="true" />{link.label}</a>
-              })}
               <span><MapPin weight="fill" size={19} aria-hidden="true" />{profile.city}</span>
             </p>
           </div>

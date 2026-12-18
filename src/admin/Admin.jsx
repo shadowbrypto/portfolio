@@ -5,6 +5,7 @@ import paperCss from "../book/paper.css?inline"
 import adminCss from "./admin.css?inline"
 import { layPaper } from "../book/paper"
 import { LAND_FINE, place } from "../book/world"
+import { linkHref } from "../content/links"
 
 /*
   The admin page: everything the book says and shows, to change without opening a file. What is saved here goes
@@ -35,10 +36,11 @@ const TABS = [
       },
       {
         id: "links", kind: "list", file: "profile", at: "links", title: "Where else to find you", noun: "link",
-        blank: { label: "", href: "" }, head: (e) => e.label, sub: (e) => e.href || "no address yet",
+        blank: { label: "", href: "" }, head: (e) => e.label, sub: (e) => (linkHref(e) || "no address yet").replace(/^(https?:\/\/(www\.)?|mailto:)/, "").replace(/\/$/, ""),
         fields: [
           { key: "label", label: "Name", type: "text", need: true, hint: "GitHub, LinkedIn, Instagram, X or Email get their own sign." },
-          { key: "href", label: "Address", type: "text", hint: "https://… or mailto:… Without one the slip is shown but cannot be clicked." },
+          { key: "href", label: "Username, email or address", type: "text", plain: true,
+            hint: (e) => (!e.href ? "Just the username (or the email address). Left empty, the slip is shown but cannot be clicked." : linkHref(e) ? `Opens ${linkHref(e)}` : "That does not make a link yet. Write a username, an email address or a whole address.") },
         ],
       },
     ],
@@ -303,8 +305,8 @@ function Field({ field, part, entry, set, towns }) {
       <span className="k ef">{field.label}{field.need && <b aria-hidden="true"> *</b>}</span>
       {field.type === "long"
         ? <textarea id={id} rows={2} value={value ?? ""} onChange={change} />
-        : <input id={id} type={field.type === "number" ? "number" : "text"} value={value ?? ""} onChange={change} autoComplete="off" />}
-      {field.hint && <span className="hint ef">{field.hint}</span>}
+        : <input id={id} type={field.type === "number" ? "number" : "text"} value={value ?? ""} onChange={change} autoComplete="off" {...(field.plain ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})} />}
+      {field.hint && <span className="hint ef">{typeof field.hint === "function" ? field.hint(entry) : field.hint}</span>}
     </label>
   )
 }

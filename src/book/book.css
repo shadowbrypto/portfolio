@@ -68,16 +68,21 @@
   .bend { position: absolute; left: 480px; top: 0; width: 0; height: 600px; transform-style: preserve-3d; pointer-events: none; }
   .strip { position: absolute; top: 0; left: var(--sw); width: var(--sw); height: 600px; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
   .bend > .strip { left: 0; }
-  .win { position: absolute; top: 0; left: 0; width: calc(var(--sw) + 0.7px); height: 600px; clip-path: inset(-160px 0 -4px 0); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .win.back { transform: rotateY(180deg); left: -0.7px; }
-  .copy { position: absolute; top: 0; width: 480px; height: 600px; }
+  /* Each strip is a window onto a whole copy of the page: the clip-path cuts out the strip (0.7 px over the next one,
+     room above for the bookmark, 4 px below). Safari gives every window a layer of its own and sizes it by the box's
+     overflow clip, never by a clip-path: without overflow hidden each window held the whole page, 48 pages a leaf, some
+     0.5 GB a leaf at 3x and 2.5 GB when several riffle, more than a phone has. So the box is the cut plus 1 px each
+     side, and hides the rest. */
+  .win { position: absolute; top: -160px; left: -1px; width: calc(var(--sw) + 2.7px); height: 764px; overflow: hidden; clip-path: inset(0 1px); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .win.back { transform: rotateY(180deg); left: -1.7px; }
+  .copy { position: absolute; top: 160px; margin-left: 1px; width: 480px; height: 600px; }
   .copy .face { transform: none; backface-visibility: visible; -webkit-backface-visibility: visible; }
   .copy .mark { pointer-events: none; transition: none; }
   .copy .mark span { backface-visibility: visible; -webkit-backface-visibility: visible; }
   .copy .mark span + span { display: none; }
   .win.back .mark { right: auto; left: var(--at); }
   /* The light on a bent sheet changes smoothly across it: each strip shades from its own angle to the next one's. */
-  .win .shade { position: absolute; inset: 0; background: linear-gradient(to right, rgba(36, 26, 8, var(--a0, 0)), rgba(36, 26, 8, var(--a1, 0))); }
+  .win .shade { position: absolute; inset: 160px 1px 4px 1px; background: linear-gradient(to right, rgba(36, 26, 8, var(--a0, 0)), rgba(36, 26, 8, var(--a1, 0))); }
   /* The shadow a lifted page throws on the page under it. */
   .fall { position: absolute; top: 0; width: 480px; height: 600px; pointer-events: none; opacity: 0; }
   .fall.right { left: 480px; background: linear-gradient(to right, rgba(40, 28, 8, 0.4), rgba(40, 28, 8, 0.1) 55%, transparent 90%); }
@@ -288,11 +293,10 @@
   .writeback { position: relative; padding-top: 14px; }
   .writeback::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 0; border-top: 1.2px solid var(--black-light); opacity: 0.3; rotate: -0.25deg; }
   .writeback p { margin: 4px 0 0; font-size: 21px; line-height: 28px; color: var(--black); }
-  .writeback .offer { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); font-weight: var(--nib-m); text-decoration: underline; text-decoration-thickness: 1.6px; text-underline-offset: 4px; white-space: nowrap; }
+  .writeback .offer { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); font-weight: var(--nib-m); white-space: nowrap; }
   .writeback .offer svg { flex: none; }
   .writeback .links { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; margin-top: 10px; }
-  .writeback .links a, .writeback .links span { display: inline-flex; align-items: center; gap: 6px; color: var(--black); text-decoration: none; }
-  .writeback .links a:hover, .writeback .links a:focus-visible { color: var(--blue); outline: none; text-decoration: underline; text-underline-offset: 4px; }
+  .writeback .links span { display: inline-flex; align-items: center; gap: 6px; color: var(--black); }
   .writeback .links svg { color: var(--blue); }
   .beans li::before { content: counter(bean); position: absolute; left: 0; font-weight: var(--nib-b); }
   .date { text-align: right; color: var(--black); }
