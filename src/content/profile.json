@@ -22,5 +22,37 @@
       "label": "Email",
       "href": "raghava734sai@gmail.com"
     }
+  ],
+  "details": [
+    {
+      "group": "The book",
+      "title": "The book",
+      "text": "My own *Kunst & Papier Softbook*, 16 × 20 cm, with a black ribbed cover. These pages keep its proportions."
+    },
+    {
+      "group": "The book",
+      "title": "The bookmarks",
+      "text": "*My sister* drew them by hand. Each section has one of her four drawings."
+    },
+    {
+      "group": "The pen",
+      "title": "The inks",
+      "text": "Lamy blue #27459b and *Lamy black* #222222."
+    },
+    {
+      "group": "The pen",
+      "title": "The nib",
+      "text": "Four real nib sizes: *EF*, *F*, *M* and *B*."
+    },
+    {
+      "group": "The pen",
+      "title": "The pointer",
+      "text": "Cut from *a 1926 engraving* of a Wahl fountain pen."
+    },
+    {
+      "group": "The desk",
+      "title": "Your scribbles",
+      "text": "Your last *300 strokes* on the desk are kept, *only in your browser*."
+    }
   ]
 }

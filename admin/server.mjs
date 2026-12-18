@@ -35,11 +35,13 @@ export default function adminApi() {
     return value
   }
 
-  async function upload(folder, asked, bytes) {
+  // small: the little copy of a picture already kept (for the small prints and stamps), under <folder>/small/ with
+  // the same name; it replaces an earlier one of that name.
+  async function upload(folder, asked, bytes, small) {
     if (!isPicture(bytes)) throw refuse(400, "Pictures must be JPEG, PNG or WebP.")
-    const dir = path.join(root, "public", folder)
+    const dir = path.join(root, "public", folder, small ? "small" : "")
     await fs.mkdir(dir, { recursive: true })
-    const name = await freeName(asked, (n) => fs.stat(path.join(dir, n)).then(() => true, () => false))
+    const name = await freeName(asked, (n) => !small && fs.stat(path.join(dir, n)).then(() => true, () => false))
     await fs.writeFile(path.join(dir, name), bytes)
     return name
   }
@@ -67,7 +69,7 @@ export default function adminApi() {
             return send(200, all)
           }
           if (what === "content" && FILES.includes(name) && req.method === "PUT") return send(200, await save(name, (await body(req, MOST.json)).toString("utf8")))
-          if (what === "upload" && FOLDERS.includes(name) && req.method === "POST") return send(200, { name: await upload(name, url.searchParams.get("name") || "picture.jpg", await body(req, MOST.picture)) })
+          if (what === "upload" && FOLDERS.includes(name) && req.method === "POST") return send(200, { name: await upload(name, url.searchParams.get("name") || "picture.jpg", await body(req, MOST.picture), url.searchParams.has("small")) })
           throw refuse(404, "No such thing.")
         } catch (err) { send(err.status || 500, { error: err.message || "Something went wrong." }) }
       })

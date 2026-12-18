@@ -1,0 +1,147 @@
+import { ArrowUpRight, Coffee, EnvelopeSimple, GithubLogo, Globe, InstagramLogo, LinkedinLogo, MapPin, XLogo } from "@phosphor-icons/react"
+import { jobs, linkHref, portraitUrl, profile, projects, shotUrl } from "../content"
+import CoffeeMap, { CoffeeNote } from "./CoffeeMap"
+import { PhotoPrint, PhotoSheet } from "./Photos"
+
+/*
+  What is written on each page of the book, apart from the book itself: the same pages whether they lie side by
+  side in the book on the desk (Book.jsx) or one above the other in the pad on a phone (Pad.jsx).
+*/
+
+// The sign each link is shown with, picked by a word in its label (Phosphor, fill).
+const WAYS = [["mail", EnvelopeSimple], ["github", GithubLogo], ["linkedin", LinkedinLogo], ["instagram", InstagramLogo], ["twitter", XLogo], ["x.com", XLogo]]
+const today = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date())
+
+// The label of a school exercise book: its words printed, the rest filled in by hand.
+export function CoverPage({ hint = "open it" }) {
+  return (
+    <>
+      <div className="nameplate">
+        <div className="school paper">
+          <div className="row"><span>Name</span><h1>{profile.name}</h1></div>
+          <div className="row small"><span>Subject</span><b>Profession and Personal</b></div>
+          <div className="row"><span>Year</span><b>{new Date().getFullYear()}</b><span className="second">Place</span><b>{profile.city}</b></div>
+        </div>
+      </div>
+      <p className="open-hint ef">{hint}</p>
+    </>
+  )
+}
+
+// The portrait taped in beside the greeting; where else to find me, a torn slip each, along the foot.
+export function AboutPage({ marks = "top" }) {
+  return (
+    <>
+      <p className="date ef">{profile.city}, {today}</p>
+      <div className="me">
+        <span className="portrait">
+          <span className="cut">{profile.photo ? <img src={portraitUrl(profile.photo)} alt={profile.name} draggable="false" /> : <i className="ef">your photo</i>}</span>
+          {profile.caption && <span className="cap ef">{profile.caption}</span>}
+        </span>
+        <div>
+          <h2>Hello,<br />I’m {profile.short}.</h2>
+        </div>
+      </div>
+      <p className="gap">{profile.headline} This is the book I keep both in.</p>
+      <p className="gap">The slips at the {marks} mark the places. Or just turn the page.</p>
+      {profile.links.length > 0 && (
+        <p className="slips">
+          {profile.links.map((link, k) => {
+            const Sign = WAYS.find(([word]) => link.label.toLowerCase().includes(word))?.[1] || ArrowUpRight
+            const slip = <span className="lie" style={{ "--lean": `${[-4, 2.5, -1.5, 3.5][k % 4]}deg`, "--drop": `${[0, 8, -3, 6][k % 4]}px` }}><Sign weight="fill" size={19} aria-hidden="true" />{link.label}</span>
+            // A slip with no address yet is a placeholder, not a link.
+            const href = linkHref(link)
+            return href
+              ? <a key={link.label} href={href} target="_blank" rel="noopener noreferrer">{slip}</a>
+              : <span key={link.label}>{slip}</span>
+          })}
+        </p>
+      )}
+    </>
+  )
+}
+
+// One place worked at, on the line of years down the page.
+function Job({ job }) {
+  return (
+    <li>
+      <p className="years ef">{job.from} – {job.to}</p>
+      <p className="role">{job.role}</p>
+      <p className="at fact">
+        {job.href ? <a className="link" href={job.href} target="_blank" rel="noopener noreferrer">{job.at}</a> : job.at}
+        {job.where && <span className="ef"><MapPin weight="fill" size={14} aria-hidden="true" /><span className="ringed">{job.where}</span></span>}
+      </p>
+      <p className="what">{job.what}</p>
+    </li>
+  )
+}
+export function JobsPage() {
+  return (
+    <>
+      <h2>Work</h2>
+      <ol className="line">{jobs.slice(0, 4).map((job) => <Job key={job.from + job.at} job={job} />)}</ol>
+    </>
+  )
+}
+
+// One thing made on the side: its screenshot taped in like a print, the address on a kraft slip across the corner.
+// With an address the whole clipping is the link. The link lies flat; the angle is on the paper inside it.
+const LEANS = [-2.5, 2, 1.5, -2]
+function Clip({ item, k }) {
+  const site = item.site || item.href?.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")
+  const inside = (
+    <>
+      <span className="lie" style={{ "--lean": `${LEANS[k % 4]}deg` }}>
+        <span className="pcard">{item.shot ? <img src={shotUrl(item.shot)} alt="" draggable="false" /> : <i className="ef">screenshot</i>}</span>
+        <span className={`tape ${k % 2 ? "tr" : "tl"}`}></span>
+        {site && <span className="addr"><Globe weight="fill" size={13} aria-hidden="true" />{site}<ArrowUpRight weight="fill" size={11} aria-hidden="true" /></span>}
+      </span>
+      <span className="row"><b>{item.title}</b></span>
+      <span className="sum">{item.summary}</span>
+    </>
+  )
+  return item.href
+    ? <a className="clip" href={item.href} {...(item.href.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{inside}</a>
+    : <div className="clip">{inside}</div>
+}
+export function SidePage() {
+  return (
+    <>
+      <h3 className="onside">On the side</h3>
+      <div className="clips">{projects.slice(0, 4).map((item, k) => <Clip key={item.title} item={item} k={k} />)}</div>
+    </>
+  )
+}
+
+export function PhotoPage() {
+  return (
+    <>
+      <h2>Photos</h2>
+      <PhotoPrint />
+    </>
+  )
+}
+export const PrintsPage = PhotoSheet
+
+export function CoffeePage() {
+  return (
+    <>
+      <h2>Coffee</h2>
+      <p className="ef note one">I collect coffee beans like stamps, wherever I go.</p>
+      <CoffeeMap />
+    </>
+  )
+}
+export function CoffeeNotePage() {
+  return (
+    <>
+      <CoffeeNote />
+      <div className="writeback">
+        <p>Want to work on something together? <span className="offer"><Coffee weight="fill" size={20} aria-hidden="true" />The first coffee is on me.</span></p>
+        <p className="links">
+          <span><MapPin weight="fill" size={19} aria-hidden="true" />{profile.city}</span>
+        </p>
+      </div>
+    </>
+  )
+}

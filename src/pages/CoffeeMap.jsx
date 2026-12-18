@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { ArrowLeft, ArrowRight, CoffeeBean, MapPin } from "@phosphor-icons/react"
-import { bagUrl, coffees } from "../content"
+import { bagUrl, coffees, orFull, smallBagUrl } from "../content"
 import { BORDERS, LAND_FINE, place } from "../book/world"
 
 // Only the part of the sheet the land is on, so the map is as large as the page allows.
@@ -235,7 +235,7 @@ export default function CoffeeMap() {
             <span className="perf">
               {/* The coffee's name at the top (its picture, once there is one), and where it was bought at the foot. */}
               <span className={c.photo ? "blank shot" : "blank"}>
-                {c.photo ? <img src={bagUrl(c.photo)} alt="" loading="lazy" draggable="false" /> : <b>{c.name}</b>}
+                {c.photo ? <img src={smallBagUrl(c.photo)} onError={orFull(bagUrl(c.photo))} alt="" draggable="false" /> : <b>{c.name}</b>}
                 <i><MapPin weight="regular" size={9} aria-hidden="true" />{c.place}</i>
               </span>
             </span>
@@ -265,7 +265,7 @@ export function CoffeeNote() {
           <p><span className="k ef">From</span><span className="from"></span></p>
           <p><span className="k ef">Roast</span><span className="roast"><i data-roast="light">light</i><i data-roast="medium">medium</i><i data-roast="dark">dark</i></span></p>
           <p><span className="k ef">Made as</span><span className="brew"></span></p>
-          <p><span className="k ef">Bought at</span><span className="at"><MapPin weight="fill" size={17} aria-hidden="true" /><span className="bought"></span></span></p>
+          <p><span className="k ef">Bought at</span><span className="at"><MapPin weight="fill" size={17} aria-hidden="true" /><span className="bought ringed"></span></span></p>
           {/* The review: the beans, and one line under them. Nothing else is said about it. */}
           <p className="review">
             <span className="k ef">Review</span>

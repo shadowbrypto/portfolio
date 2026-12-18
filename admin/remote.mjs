@@ -166,9 +166,12 @@ export function createAdmin({ env, store, fetch: net = fetch, now = () => Date.n
         const bytes = new Uint8Array(await request.arrayBuffer())
         if (bytes.length > MOST.picture) throw refuse(413, "That picture is too large.")
         if (!isPicture(bytes)) throw refuse(400, "Pictures must be JPEG, PNG or WebP.")
-        const file = await freeName(url.searchParams.get("name") || "picture.jpg", async (n) => !!(await look(`public/${name}/${n}`)))
+        // small: the little copy of a picture already kept, under <folder>/small/ with the same name; it replaces an
+        // earlier one of that name.
+        const small = url.searchParams.has("small"), dir = `public/${name}${small ? "/small" : ""}`
+        const file = await freeName(url.searchParams.get("name") || "picture.jpg", async (n) => !small && !!(await look(`${dir}/${n}`)))
         // The picture alone does not rebuild the site: the save that names it does, and takes the picture with it.
-        await put(`public/${name}/${file}`, bytes, `Add ${name}/${file} from the admin page [skip netlify]`)
+        await put(`${dir}/${file}`, bytes, `Add ${name}${small ? "/small" : ""}/${file} from the admin page [skip netlify]`)
         return send(200, { name: file })
       }
       throw refuse(404, "No such thing.")

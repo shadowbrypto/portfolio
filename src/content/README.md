@@ -25,11 +25,21 @@ Drop the picture in its folder, add or change the entry in the JSON file, save. 
 
 Pictures are named in the JSON by file name only (`"fuji.jpg"`), never with the folder.
 
+Photographs and coffee bags also have a little copy with the same name in `public/photos/small/` and
+`public/coffee/small/`: the small prints and the stamps show that one, so a phone never has to hold a page of
+full-size pictures. The admin page makes both for you (the picture itself no more than 1200 px on its longer
+side, the little copy 360 px). A picture dropped in by hand works without one: it is then shown from the picture
+itself. Keep such pictures small (about 1200 px) or run them through the admin page.
+
 ### profile.json
 
 - `name`: on the cover's label and in the browser tab. `short`: as the greeting says it.
 - `headline`: the first sentence of About Me. `city`: where you are.
 - `photo`: your photograph, in `public/about/` (optional). `caption`: the words under it (optional).
+- `details`: a list of `{ "group", "title", "text" }` (neighbours with the same `group` share one inked box), the small things that went into the book. They are listed on the last
+  page ("Well, if you've come this far"), which holds about seven. In `text`, `*stars*` put the words that matter in black ink. A colour
+  written as `#27459b` gets a dab of that colour before it. It is written in that colour. A detail whose title has "bookmark" in it shows the
+  four drawings, which can be pressed to see one large; one with "coffee" in it shows six of the stamps.
 - `links`: a list of `{ "label", "href" }`. `href` is just the username for GitHub, LinkedIn, Instagram and X, or
   just the email address for Email; the site makes the full link (a whole address works too). GitHub, LinkedIn, Instagram, X and Email get their own sign. A link
   with an empty `href` is shown on About Me as a placeholder and cannot be clicked.

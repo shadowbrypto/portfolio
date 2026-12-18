@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react"
-import { photos, photoUrl } from "../content"
+import { orFull, photos, photoUrl, smallPhotoUrl } from "../content"
 
 // Each print was cut and stuck down by hand: its own slight lean, its own not-quite-square edges. The same every visit.
 const rnd = (i) => { const s = Math.sin((i + 1) * 78.233) * 43758.5453; return s - Math.floor(s) }
@@ -95,7 +95,7 @@ export function PhotoSheet() {
             style={{ width: Math.round(h * shape), "--h": `${h}px`, "--mt": `${Math.round(rnd(i + 50) * 12 - 2)}px`, "--mb": `${p.scribble ? 16 : Math.round(rnd(i + 60) * 8 - 6)}px`, "--z": i % 3 === 1 ? 2 : 1 }}>
             {/* The lean is on the print inside: the button itself lies flat on the page, so the pointer always finds it. */}
             <span className="lie" style={{ rotate: `${lean(i + 20, 6)}deg` }}>
-              <span className="pcard" style={{ clipPath: cut(i + 9) }}><img src={photoUrl(p.src)} alt="" loading="lazy" draggable="false" /></span>
+              <span className="pcard" style={{ clipPath: cut(i + 9) }}><img src={smallPhotoUrl(p.src)} onError={orFull(photoUrl(p.src))} alt="" draggable="false" /></span>
               {tape != null && <span className={`tape ${tape}`} aria-hidden="true"></span>}
             </span>
             {p.scribble && <span className="scribble" style={{ rotate: `${lean(i + 70, 3)}deg` }}>{p.scribble}</span>}

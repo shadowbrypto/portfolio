@@ -1,11 +1,12 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { useLocation, useNavigate } from "react-router-dom"
-import { ArrowLeft, ArrowRight, ArrowUpRight, Coffee, EnvelopeSimple, GithubLogo, Globe, InstagramLogo, LinkedinLogo, MapPin, XLogo } from "@phosphor-icons/react"
+import { useLocation, useNavigate, Link } from "react-router-dom"
+import { ArrowLeft, ArrowRight, ArrowUpRight, Briefcase, Camera, Coffee, CoffeeBean, EnvelopeSimple, GithubLogo, Globe, InstagramLogo, LinkedinLogo, MapPin, XLogo } from "@phosphor-icons/react"
 import paperCss from "../book/paper.css?inline"
 import bookCss from "../book/book.css?inline"
 import { layPaper, still, takeUpPen } from "../book/paper"
 import { mountBook } from "../book/engine"
-import { jobs, linkHref, portraitUrl, profile, projects, shotUrl } from "../content"
+import { loops } from "../book/nib"
+import { coffees, jobs, linkHref, photoUrl, photos, portraitUrl, profile, projects, shotUrl } from "../content"
 import CoffeeMap, { CoffeeNote } from "./CoffeeMap"
 import { PhotoPrint, PhotoSheet } from "./Photos"
 
@@ -53,7 +54,7 @@ function Job({ job }) {
       <p className="role">{job.role}</p>
       <p className="at fact">
         {job.href ? <a className="link" href={job.href} target="_blank" rel="noopener noreferrer">{job.at}</a> : job.at}
-        {job.where && <span className="ef"><MapPin weight="fill" size={14} aria-hidden="true" />{job.where}</span>}
+        {job.where && <span className="ef"><MapPin weight="fill" size={14} aria-hidden="true" /><span className="ringed">{job.where}</span></span>}
       </p>
       <p className="what">{job.what}</p>
     </li>
@@ -72,7 +73,7 @@ function Clip({ item, k }) {
         <span className={`tape ${k % 2 ? "tr" : "tl"}`}></span>
         {site && <span className="addr"><Globe weight="fill" size={13} aria-hidden="true" />{site}<ArrowUpRight weight="fill" size={11} aria-hidden="true" /></span>}
       </span>
-      <span className="row"><b>{item.title}</b><span className="ef">{item.year}</span></span>
+      <span className="row"><b>{item.title}</b></span>
       <span className="sum">{item.summary}</span>
     </>
   )
@@ -83,6 +84,108 @@ function Clip({ item, k }) {
 
 // Rendered once and never again: the engine writes into these pages, and React must not write over it.
 
+// Inside the front cover: a thing from each section, stuck in, with a slip that counts the rest.
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`
+const uniq = (list) => [...new Set(list)]
+function InsideSlip({ sign: Sign, to, children }) {
+  return <Link className="inside-slip" to={to}><span className="lie"><Sign weight="fill" size={15} aria-hidden="true" />{children}</span></Link>
+}
+export function Inside() {
+  const feature = photos.find((p) => p.featured) || photos[0]
+  if (!feature) return null
+  const k = Math.min(236 / feature.width, 180 / feature.height)
+  const best = [...coffees].sort((a, b) => b.rating - a.rating).slice(0, 5)
+  return (
+    <div className="inside">
+      <div className="print" style={{ width: Math.round(feature.width * k) + 16, height: Math.round(feature.height * k) + 16 }}>
+        <span className="lie">
+          <span className="pcard"><img src={photoUrl(feature.src)} alt="" draggable="false" /></span>
+          <span className="tape tl"></span><span className="tape tr"></span>
+        </span>
+        <InsideSlip sign={Camera} to="/photos">{plural(photos.length, "photograph")}, {plural(uniq(photos.map((p) => p.place.split(", ").pop())).length, "country", "countries")}</InsideSlip>
+      </div>
+      <div className="note">
+        <span className="lie">
+          <span className="torn">
+            {jobs.slice(0, 4).map((j) => <span className="job" key={j.from + j.at}><i className="ef">{j.from} – {String(j.to).slice(2)}</i><b>{j.at}</b></span>)}
+          </span>
+          <span className="tape"></span>
+        </span>
+        <InsideSlip sign={Briefcase} to="/work">{plural(jobs.length, "place")} since {Math.min(...jobs.map((j) => j.from))}</InsideSlip>
+      </div>
+      <div className="few">
+        {best.map((c, i) => (
+          <span className="stamp" key={c.name + c.place} style={{ "--lean": `${[-5, 3.5, -2, 4.5, -3][i]}deg`, "--drop": `${[2, -4, 5, -1, 3][i]}px`, "--tint": [2, 4, 1, 3, 0][i] }}>
+            <span className="perf"><span className="blank"><b>{c.name}</b><i><MapPin weight="regular" size={9} aria-hidden="true" />{c.place}</i></span></span>
+          </span>
+        ))}
+        <InsideSlip sign={CoffeeBean} to="/coffee">{plural(coffees.length, "coffee")}, {plural(uniq(coffees.map((c) => c.place)).length, "town")}</InsideSlip>
+      </div>
+    </div>
+  )
+}
+
+// The last page. In a detail's text, *stars* put the words that matter in black; a nib width between stars is written at that width.
+const NIBS = { EF: "ef", F: "f", M: "m", B: "b" }
+// Point at a nib size and that nib writes its loops after the sentence, as on the pen slip: the finer the nib, the
+// tighter the hand. They stay until another size is tried. The row is shown at two thirds to sit in the line, so
+// the nib is given half as wide again.
+const TRY = { EF: [1.2, 16], F: [1.8, 13], M: [2.6, 11], B: [3.5, 8] }
+function tryNib(e) {
+  const el = e.currentTarget, cv = el.closest("li").querySelector("canvas.try"), [width, turns] = TRY[el.dataset.nib]
+  if (cv.dataset.nib === el.dataset.nib && e.type !== "click") return
+  cv.dataset.nib = el.dataset.nib
+  const ink = getComputedStyle(el).getPropertyValue("--blue").trim() || "#27459b", from = performance.now()
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+  const step = (now) => { const part = still ? 1 : Math.min(1, (now - from) / 700); loops(cv, width * 1.5, ink, part, false, turns); if (part < 1 && cv.dataset.nib === el.dataset.nib) requestAnimationFrame(step) }
+  requestAnimationFrame(step)
+}
+const inked = (text) => String(text).split("*").map((part, i) => (i % 2 ? (NIBS[part] ? <span className={`fact nibw ${NIBS[part]}`} key={i} tabIndex={0} data-still="" data-nib={part} onPointerEnter={tryNib} onFocus={tryNib} onClick={tryNib}>{part}</span> : <span className="fact" key={i}>{part}</span>) : part))
+// The bookmarks entry shows the four drawings at their real size. One pressed is laid out large under the row;
+// pressed again, or another chosen, it goes back. The page changes its own DOM and tells the book.
+const ARTS = ["rings", "petals", "cells", "steps"]
+function pickArt(e) {
+  const box = e.currentTarget.closest(".marks4"), was = box.dataset.open, art = e.currentTarget.dataset.art
+  if (was === art) delete box.dataset.open
+  else { box.dataset.open = art; box.querySelector(".full").src = `/paper/bookmark-${art}.webp` }
+  box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.art === box.dataset.open)))
+  setTimeout(() => box.dispatchEvent(new CustomEvent("pagechange", { bubbles: true })), 420)
+}
+const extra = (title) => (/bookmark/i.test(title) ? (
+  <span className="marks4">
+    {ARTS.map((a) => <button key={a} type="button" data-art={a} aria-pressed="false" aria-label={`Look at the ${a} drawing`} onClick={pickArt}><img src={`/paper/bookmark-${a}.webp`} alt="" draggable="false" /></button>)}
+    <img className="full" alt="" draggable="false" />
+  </span>
+) : /coffee/i.test(title) ? (
+  // A few of the real stamps: the best-liked coffees, as they are on the Coffee page.
+  <span className="stamps4">
+    {[...coffees].sort((a, b) => b.rating - a.rating).slice(0, 6).map((c, i) => (
+      <span className="stamp" key={c.name + c.place} style={{ "--lean": `${[-4, 3, -2, 4, -3, 2][i]}deg`, "--drop": `${[1, -2, 2, -1, 2, 0][i]}px`, "--tint": [2, 4, 1, 3, 0, 2][i] }}>
+        <span className="perf"><span className="blank"><b>{c.name}</b><i><MapPin weight="regular" size={9} aria-hidden="true" />{c.place}</i></span></span>
+      </span>
+    ))}
+  </span>
+) : null)
+// Entries that share a group are kept in one box, drawn round them in ink.
+const grouped = (list) => list.reduce((out, d) => { const last = out[out.length - 1]; if (last && last[0].group === d.group && d.group) last.push(d); else out.push([d]); return out }, [])
+const hexed = (text) => inked(text).flatMap((part, i) => typeof part !== "string" ? [part] : part.split(/(#[0-9a-f]{6})/i).map((t, j) => (j % 2 ? <span className="hex" key={`${i}-${j}`} style={{ color: t }}><i />{t}</span> : t)))
+
+// The last page: what went into the book, for whoever read this far.
+export function SoFar() {
+  return (
+    <>
+      <h2 className="sofar-head">Well, if you’ve come this far</h2>
+      <div className="sofar">
+        {grouped(profile.details || []).map((g, n) => (
+          <ul className="boxed" key={n}>
+            {g.map((d) => <li key={d.title}><b>{d.title}</b>{hexed(d.text)}{/\*(EF|F|M|B)\*/.test(d.text) && <canvas className="try" aria-hidden="true" />}{extra(d.title)}</li>)}
+          </ul>
+        ))}
+      </div>
+    </>
+  )
+}
+
 const Leaves = memo(function Leaves() {
   return (
     <>
@@ -92,13 +195,13 @@ const Leaves = memo(function Leaves() {
           <div className="nameplate">
             <div className="school paper">
               <div className="row"><span>Name</span><h1>{profile.name}</h1></div>
-              <div className="row small"><span>Subject</span><b>software and photographs</b></div>
+              <div className="row small"><span>Subject</span><b>Profession and Personal</b></div>
               <div className="row"><span>Year</span><b>{new Date().getFullYear()}</b><span className="second">Place</span><b>{profile.city}</b></div>
             </div>
           </div>
           <p className="open-hint ef">open it</p>
         </div>
-        <div className="face verso card"></div>
+        <div className="face verso card"><Inside /></div>
       </section>
 
       <section className="leaf">
@@ -174,7 +277,7 @@ const Leaves = memo(function Leaves() {
           <div className="writeback">
             <p>Want to work on something together? <span className="offer"><Coffee weight="fill" size={20} aria-hidden="true" />The first coffee is on me.</span></p>
             <p className="links">
-              <span><MapPin weight="fill" size={19} aria-hidden="true" />{profile.city}</span>
+              <span><MapPin weight="fill" size={19} aria-hidden="true" /><span className="ringed">{profile.city}</span></span>
             </p>
           </div>
           <p className="foot ef">7</p>
@@ -184,7 +287,11 @@ const Leaves = memo(function Leaves() {
 
       <section className="leaf">
         <div className="face recto paper"><p className="foot ef">9</p></div>
-        <div className="face verso paper"><p className="foot ef">10</p></div>
+        <div className="face verso paper">
+          {/* The last page: what went into the book, for whoever read this far. */}
+          <SoFar />
+          <p className="foot ef">10</p>
+        </div>
       </section>
 
       <section className="leaf cover rear">

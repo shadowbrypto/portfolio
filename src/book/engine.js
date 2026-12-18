@@ -280,6 +280,8 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   const stir = () => { if (settled && !turns.length) { settled = false; book.classList.remove("turning") } }
   addEventListener("pointermove", stir, { passive: true })
   const click = (e) => {
+    // The lift of a finger that has just turned the page is not also a tap on what lay under it.
+    if (e.timeStamp - swiped < 400) { e.preventDefault(); return }
     const mark = e.target.closest(".mark")
     if (mark) return openAt(marks.indexOf(mark) + 1)
     if (e.target.closest("#again")) { side = "right"; return go(0) }
@@ -288,6 +290,20 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     const face = e.target.closest(".leaf .face")
     if (!face) return
     if (face.classList.contains("verso")) prev(); else next()
+  }
+  // A finger drawn across the page turns it, as on paper: to the left for what comes next, to the right to go back.
+  // It goes the same way as the arrows: on a phone, first to the other side of the open spread, then over the page.
+  // The map is left alone (it is moved about with a finger itself), and so is a second finger (pinching).
+  let stroke = null, swiped = 0
+  const down = (e) => { stroke = e.pointerType === "touch" && e.isPrimary && !e.target.closest(".worldbox") ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null }
+  const up = (e) => {
+    const s = stroke
+    stroke = null
+    if (!s || e.pointerId !== s.id || e.type === "pointercancel") return
+    const dx = e.clientX - s.x, dy = e.clientY - s.y
+    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.4 || e.timeStamp - s.t > 900) return
+    swiped = e.timeStamp
+    if (dx < 0) next(); else prev()
   }
   const key = (e) => {
     if (e.target.closest?.("input, textarea, select")) return
@@ -302,6 +318,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   }
 
   book.addEventListener("click", click)
+  book.addEventListener("pointerdown", down); book.addEventListener("pointerup", up); book.addEventListener("pointercancel", up)
   addEventListener("keydown", key)
   addEventListener("resize", fit)
   fit()
@@ -317,6 +334,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       alive = false; removeEventListener("pointermove", stir)
       cancelAnimationFrame(raf)
       book.removeEventListener("click", click)
+      book.removeEventListener("pointerdown", down); book.removeEventListener("pointerup", up); book.removeEventListener("pointercancel", up)
       removeEventListener("keydown", key)
       removeEventListener("resize", fit)
       clearTimeout(waits.left); clearTimeout(waits.right)

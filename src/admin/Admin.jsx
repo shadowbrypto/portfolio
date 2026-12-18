@@ -43,6 +43,15 @@ const TABS = [
             hint: (e) => (!e.href ? "Just the username (or the email address). Left empty, the slip is shown but cannot be clicked." : linkHref(e) ? `Opens ${linkHref(e)}` : "That does not make a link yet. Write a username, an email address or a whole address.") },
         ],
       },
+      {
+        id: "details", kind: "list", file: "profile", at: "details", title: "The last page: what went into the book", noun: "detail",
+        blank: { group: "", title: "", text: "" }, head: (e) => e.title, sub: (e) => e.text,
+        fields: [
+          { key: "group", label: "Kept with", type: "text", hint: "Entries next to each other with the same word here share one inked box: The book, The pen." },
+          { key: "title", label: "The thing", type: "text", need: true, hint: "Two or three words: The inks, The paper." },
+          { key: "text", label: "What to know about it", type: "long", need: true, hint: "One or two short sentences. Put *stars* round the words that matter to write them in black. The page holds about seven of these." },
+        ],
+      },
     ],
   },
   {
@@ -82,7 +91,7 @@ const TABS = [
         id: "photos", kind: "list", file: "photos", title: "Photographs", noun: "photograph", folder: "photos", picture: "src",
         blank: { src: "", title: "" }, head: (e) => e.title, sub: (e) => [e.place, e.year].filter(Boolean).join(" · "),
         fields: [
-          { key: "src", label: "The photograph", type: "picture", edge: 1600, size: true, need: true },
+          { key: "src", label: "The photograph", type: "picture", edge: 1200, small: 360, size: true, need: true },
           { key: "title", label: "Title", type: "text", need: true },
           { key: "place", label: "Where", type: "text", half: true },
           { key: "year", label: "Year", type: "number", half: true },
@@ -101,7 +110,7 @@ const TABS = [
         id: "coffee", kind: "list", file: "coffee", title: "Coffees", noun: "coffee", folder: "coffee", picture: "photo",
         blank: { name: "", origin: "", roast: "light", brew: "filter", rating: 3, place: "", at: null }, head: (e) => e.name, sub: (e) => [e.origin, e.place].filter(Boolean).join(" · "),
         fields: [
-          { key: "photo", label: "Picture of the bag", type: "picture", edge: 1200, hint: "Upright works best." },
+          { key: "photo", label: "Picture of the bag", type: "picture", edge: 1000, small: 240, hint: "Upright works best." },
           { key: "name", label: "What the coffee is called", type: "text", need: true },
           { key: "origin", label: "Where it grew, and how it was processed", type: "text", need: true },
           { key: "roast", label: "Roast", type: "choice", of: ["light", "medium", "dark"], half: true },
@@ -175,6 +184,8 @@ function Picture({ field, part, value, onPick }) {
       const { blob, width, height } = await shrink(file, field.edge)
       const stem = file.name.replace(/\.[^.]+$/, "") || part.noun || "picture"
       const { name } = await ask("POST", `upload/${part.folder}?name=${encodeURIComponent(stem + ".jpg")}`, blob, "image/jpeg")
+      // The small prints and the stamps show a little copy, kept beside it under the same name.
+      if (field.small) await ask("POST", `upload/${part.folder}?small&name=${encodeURIComponent(name)}`, (await shrink(file, field.small)).blob, "image/jpeg")
       fresh.set(`${part.folder}/${name}`, URL.createObjectURL(blob))
       onPick(name, field.size ? { width, height } : {})
       setState({ busy: false, error: "" })
