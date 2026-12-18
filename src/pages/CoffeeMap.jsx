@@ -1,0 +1,280 @@
+import { useEffect, useRef } from "react"
+import { ArrowLeft, ArrowRight, CoffeeBean, MapPin } from "@phosphor-icons/react"
+import { bagUrl, coffees } from "../content"
+import { BORDERS, LAND_FINE, place } from "../book/world"
+
+// Only the part of the sheet the land is on, so the map is as large as the page allows.
+const BOX = { x: 129, y: -8, w: 824, h: 448 }
+const MOST = 9          // how close it goes
+const NEAR = 1.7        // from here on the borders between countries are pencilled in
+// One dot for each town, however many coffees were bought there.
+const TOWNS = []
+coffees.forEach((c, i) => {
+  const key = c.at.join(",")
+  let town = TOWNS.find((t) => t.key === key)
+  if (!town) TOWNS.push(town = { key, name: c.place, at: place(c.at), coffees: [] })
+  town.coffees.push(i)
+})
+const townOf = (i) => TOWNS.findIndex((t) => t.coffees.includes(i))
+// Each stamp was stuck down by hand: none quite straight, none quite in line. The same every visit.
+const lean = (i) => { const s = Math.sin((i + 1) * 12.9898) * 43758.5453; return s - Math.floor(s) }
+
+// A small round button drawn with the pen: a sign from the handwriting inside a ring that does not quite close true.
+function InkButton({ sign, label, className = "" }) {
+  return <button type="button" className={`ink ${className}`} aria-label={label}><span aria-hidden="true">{sign}</span></button>
+}
+
+// The world drawn with the pen and a blue dot wherever coffee was bought; beneath it the coffees as stamps.
+// Pointing at a stamp or a dot writes what it is on the facing page; a click keeps it there.
+// The map can be looked at closer: wheel or pinch, drag to move, the two buttons, a double click.
+// The page is rendered once and the book works on it directly, so all of this moves by hand, not through React.
+export default function CoffeeMap() {
+  const root = useRef(null)
+
+  useEffect(() => {
+    const el = root.current, box = el.querySelector(".worldbox"), svg = el.querySelector("svg"), sheet = el.querySelector(".sheet")
+    const dots = [...el.querySelectorAll(".dot")], stamps = [...el.querySelectorAll(".stamp")]
+    const all = el.querySelector(".all"), out = el.querySelector(".out"), into = el.querySelector(".in")
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const mid = { x: BOX.x + BOX.w / 2, y: BOX.y + BOX.h / 2 }
+    let k = 1, cx = mid.x, cy = mid.y, raf = 0, told = 0
+    // The book keeps photographs of its pages for turning; it is told when this one has changed.
+    const tell = () => { clearTimeout(told); told = setTimeout(() => el.dispatchEvent(new CustomEvent("pagechange", { bubbles: true })), 500) }
+
+    function draw() {
+      k = Math.max(1, Math.min(MOST, k))
+      cx = Math.max(BOX.x + BOX.w / (2 * k), Math.min(BOX.x + BOX.w - BOX.w / (2 * k), cx))
+      cy = Math.max(BOX.y + BOX.h / (2 * k), Math.min(BOX.y + BOX.h - BOX.h / (2 * k), cy))
+      sheet.setAttribute("transform", `translate(${(mid.x - cx * k).toFixed(2)} ${(mid.y - cy * k).toFixed(2)}) scale(${k.toFixed(4)})`)
+      // The pen is the same pen however close: the lines are drawn thinner on the sheet by as much as it is enlarged.
+      sheet.style.setProperty("--k", k.toFixed(4))
+      dots.forEach((dot, i) => dot.setAttribute("transform", `translate(${TOWNS[i].at[0].toFixed(1)} ${TOWNS[i].at[1].toFixed(1)}) scale(${(1 / k).toFixed(4)})`))
+      box.classList.toggle("near", k >= NEAR)
+      box.classList.toggle("zoomed", k > 1.01)
+      all.hidden = k <= 1.01
+      out.disabled = k <= 1.01; into.disabled = k >= MOST - 0.01
+      tell()
+    }
+
+    // The point of the drawing under a place on the screen.
+    function under(clientX, clientY) {
+      const r = svg.getBoundingClientRect()
+      const u = BOX.x + ((clientX - r.left) / r.width) * BOX.w, v = BOX.y + ((clientY - r.top) / r.height) * BOX.h
+      return { u, v, x: (u - mid.x) / k + cx, y: (v - mid.y) / k + cy, per: BOX.w / r.width }
+    }
+    // Closer or further, keeping what is under the pointer where it is.
+    function zoomAt(to, clientX, clientY) {
+      const p = under(clientX, clientY)
+      k = Math.max(1, Math.min(MOST, to))
+      cx = p.x - (p.u - mid.x) / k; cy = p.y - (p.v - mid.y) / k
+      draw()
+    }
+    function glide(to, x, y) {
+      cancelAnimationFrame(raf)
+      to = Math.max(1, Math.min(MOST, to))
+      if (still) { k = to; cx = x; cy = y; draw(); return }
+      const from = { k, cx, cy }, start = performance.now()
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / 420), e = t * t * (3 - 2 * t)
+        // The scale goes evenly to the eye (by ratio), and the middle travels with it.
+        k = from.k * Math.pow(to / from.k, e); cx = from.cx + (x - from.cx) * e; cy = from.cy + (y - from.cy) * e
+        draw()
+        if (t < 1) raf = requestAnimationFrame(step)
+      }
+      raf = requestAnimationFrame(step)
+    }
+
+    // What the facing page says: one coffee in full, or everything bought in one town.
+    const note = () => document.querySelector("[data-coffee-note]")
+    const VERDICT = ["", "Bad. Never again.", "Not for me.", "Fine. Nothing to write home about.", "Good. I would buy it again.", "Would buy it again tomorrow."]
+    let kept = { coffee: 0 }, shown
+    function show(what) {
+      what ||= kept
+      const same = JSON.stringify(what) === JSON.stringify(shown)
+      shown = what
+      stamps.forEach((s, i) => s.classList.toggle("lit", what.coffee === i || (what.town != null && TOWNS[what.town].coffees.includes(i))))
+      dots.forEach((d, i) => d.classList.toggle("here", what.town === i || (what.coffee != null && townOf(what.coffee) === i)))
+      const to = note()
+      if (!to || same) return
+      const $ = (q) => to.querySelector(q)
+      const town = what.town != null
+      to.classList.toggle("town", town)
+      if (town) {
+        const t = TOWNS[what.town]
+        $(".name").textContent = t.name
+        $(".sub").textContent = t.coffees.length === 1 ? "One coffee bought here." : `${t.coffees.length} coffees bought here.`
+        $(".list").replaceChildren(...t.coffees.map((i) => { const p = document.createElement("p"); p.textContent = `${coffees[i].name}, ${coffees[i].origin}`; return p }))
+      } else {
+        const c = coffees[what.coffee], i = what.coffee
+        $(".name").textContent = c.name
+        $(".sub").textContent = `${what.coffee + 1} of ${coffees.length}`
+        const pack = $(".pack"), img = pack.querySelector("img")
+        pack.classList.toggle("bare", !c.photo)
+        pack.style.rotate = `${((lean(i + 11) - 0.5) * 5).toFixed(1)}deg`
+        if (c.photo) { img.src = bagUrl(c.photo); img.alt = `The bag of ${c.name}` } else img.removeAttribute("src")
+        pack.querySelector(".stand b").textContent = c.name
+        pack.querySelector(".stand i").textContent = c.origin.split(",")[0]
+        $(".from").textContent = c.origin
+        $(".bought").textContent = c.place
+        $(".brew").textContent = c.brew || ""
+        $(".brew").parentElement.hidden = !c.brew
+        to.querySelectorAll(".roast i").forEach((el) => el.classList.toggle("is", el.dataset.roast === c.roast))
+        $(".roast").parentElement.hidden = !c.roast
+        to.querySelectorAll(".score svg").forEach((el, k) => el.classList.toggle("on", k < (c.rating || 0)))
+        $(".score").hidden = !c.rating
+        $(".score").setAttribute("aria-label", `${c.rating} of 5`)
+        // One line: what was written about it, or, where nothing was, what the beans mean.
+        $(".verdict").textContent = c.note || VERDICT[c.rating] || ""
+        $(".review").hidden = !c.rating && !c.note
+      }
+      tell()
+    }
+    const pick = (target) => {
+      const stamp = target.closest?.(".stamp"), dot = target.closest?.(".dot")
+      return stamp ? { coffee: stamps.indexOf(stamp) } : dot ? { town: dots.indexOf(dot) } : null
+    }
+    const over = (e) => { const what = pick(e.target); if (what) show(what) }
+    const away = (e) => { if (pick(e.target) && !pick(e.relatedTarget || el)) show(kept) }
+
+    const wheel = (e) => { e.preventDefault(); cancelAnimationFrame(raf); zoomAt(k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0024)), e.clientX, e.clientY) }
+    const fingers = new Map()
+    let grip = null, moved = 0
+    const down = (e) => {
+      if (e.target.closest("button")) return
+      cancelAnimationFrame(raf)
+      fingers.set(e.pointerId, [e.clientX, e.clientY]); moved = 0
+      if (fingers.size === 2) { const [a, b] = [...fingers.values()]; grip = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k } }
+    }
+    const move = (e) => {
+      const was = fingers.get(e.pointerId)
+      if (!was) return
+      fingers.set(e.pointerId, [e.clientX, e.clientY])
+      moved += Math.abs(e.clientX - was[0]) + Math.abs(e.clientY - was[1])
+      if (moved > 4 && !box.hasPointerCapture(e.pointerId)) { box.setPointerCapture(e.pointerId); box.classList.add("held") }
+      if (fingers.size === 2 && grip) {
+        const [a, b] = [...fingers.values()]
+        zoomAt(grip.k * (Math.hypot(a[0] - b[0], a[1] - b[1]) / grip.d), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+      } else if (fingers.size === 1 && moved > 4) {
+        const per = under(e.clientX, e.clientY).per
+        cx -= ((e.clientX - was[0]) * per) / k; cy -= ((e.clientY - was[1]) * per) / k
+        draw()
+      }
+    }
+    const up = (e) => { fingers.delete(e.pointerId); grip = null; if (!fingers.size) box.classList.remove("held") }
+    const twice = (e) => { if (e.target.closest("button, .dot")) return; const p = under(e.clientX, e.clientY); glide(k * 2.2, p.x, p.y) }
+    const press = (e) => {
+      const b = e.target.closest("button")
+      if (b === into) return glide(k * 1.9, cx, cy)
+      if (b === out) return glide(k / 1.9, cx, cy)
+      if (b === all) return glide(1, mid.x, mid.y)
+      if (moved > 4) return
+      // A click keeps a stamp or a dot on the facing page; a click on it again, or on bare map, lets it go.
+      const what = pick(e.target)
+      if (!what) return
+      kept = what
+      show(kept)
+      // A stamp also brings its town into view if the map is looked at closely somewhere else.
+      if (what?.coffee != null && k > 1.01) { const t = TOWNS[townOf(what.coffee)]; glide(k, t.at[0], t.at[1]) }
+    }
+    const key = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".dot")) { e.preventDefault(); press(e) } }
+
+    box.addEventListener("wheel", wheel, { passive: false })
+    box.addEventListener("pointerdown", down); box.addEventListener("pointermove", move)
+    box.addEventListener("pointerup", up); box.addEventListener("pointercancel", up)
+    box.addEventListener("dblclick", twice)
+    // The two arrows beside "n of m" on the facing page go through the coffees one by one, from wherever one is.
+    const step = (e) => {
+      const b = e.target.closest(".pager button")
+      if (!b) return
+      const at = shown?.coffee ?? (shown?.town != null ? TOWNS[shown.town].coffees[0] : 0)
+      kept = { coffee: (at + (b.classList.contains("next") ? 1 : coffees.length - 1)) % coffees.length }
+      show(kept)
+    }
+    note()?.addEventListener("click", step)
+    el.addEventListener("click", press); el.addEventListener("keydown", key)
+    el.addEventListener("pointerover", over); el.addEventListener("pointerout", away)
+    el.addEventListener("focusin", over); el.addEventListener("focusout", away)
+    draw(); show(kept)
+    return () => {
+      cancelAnimationFrame(raf); clearTimeout(told)
+      box.removeEventListener("wheel", wheel); box.removeEventListener("pointerdown", down); box.removeEventListener("pointermove", move)
+      box.removeEventListener("pointerup", up); box.removeEventListener("pointercancel", up); box.removeEventListener("dblclick", twice)
+      note()?.removeEventListener("click", step)
+      el.removeEventListener("click", press); el.removeEventListener("keydown", key)
+      el.removeEventListener("pointerover", over); el.removeEventListener("pointerout", away)
+      el.removeEventListener("focusin", over); el.removeEventListener("focusout", away)
+    }
+  }, [])
+
+  return (
+    <div className="atlas" data-still="" ref={root}>
+      <div className="worldbox">
+        <svg className="world" viewBox={`${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`} role="group" aria-label={`A map of the world with ${TOWNS.length} places marked`}>
+          <g className="sheet">
+            <path className="borders" d={BORDERS} />
+            <path className="land" d={LAND_FINE} />
+            {TOWNS.map((t) => (
+              <g className="dot" key={t.key} role="button" tabIndex={0} aria-label={`${t.name}: ${t.coffees.length === 1 ? "one coffee" : `${t.coffees.length} coffees`}`}>
+                <circle className="reach" r="17" />
+                <circle className="ring" r={10 + Math.min(3, t.coffees.length - 1) * 1.6} />
+                <circle className="spot" r={5.2 + Math.min(3, t.coffees.length - 1) * 1.1} />
+              </g>
+            ))}
+          </g>
+        </svg>
+      </div>
+      <div className="zoom">
+        <InkButton className="in" sign="+" label="Look closer" />
+        <InkButton className="out" sign="−" label="Step back" />
+        <button type="button" className="all ef" hidden>whole world</button>
+      </div>
+      <div className={coffees.length > 14 ? "stamps many pile" : coffees.length > 7 ? "stamps many" : "stamps"}>
+        {coffees.map((c, i) => (
+          <button type="button" className="stamp" key={c.name + c.place} aria-label={`${c.name}, ${c.origin}, bought in ${c.place}`}
+            style={{ "--lean": `${((lean(i) - 0.5) * 6.5).toFixed(1)}deg`, "--drop": `${((lean(i + 40) - 0.5) * 6).toFixed(1)}px`, "--tint": `${Math.round(lean(i + 80) * 5)}`, "--dx": `${((lean(i + 120) - 0.5) * 13).toFixed(1)}px` }}>
+            <span className="perf">
+              {/* The coffee's name at the top (its picture, once there is one), and where it was bought at the foot. */}
+              <span className={c.photo ? "blank shot" : "blank"}>
+                {c.photo ? <img src={bagUrl(c.photo)} alt="" loading="lazy" draggable="false" /> : <b>{c.name}</b>}
+                <i><MapPin weight="regular" size={9} aria-hidden="true" />{c.place}</i>
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// The facing page: the coffee that was picked, in full. CoffeeMap fills it in.
+export function CoffeeNote() {
+  return (
+    <div className="coffee-note" data-coffee-note="" data-still="" aria-live="polite">
+      <p className="pager">
+        <button type="button" className="prev" aria-label="The coffee before"><ArrowLeft weight="fill" size={16} aria-hidden="true" /></button>
+        <span className="sub ef"></span>
+        <button type="button" className="next" aria-label="The next coffee"><ArrowRight weight="fill" size={16} aria-hidden="true" /></button>
+      </p>
+      <p className="name"></p>
+      <div className="one">
+        <div className="pack">
+          <span className="pcard"><img alt="" draggable="false" /><span className="stand"><b></b><i></i></span></span>
+          <span className="tape" aria-hidden="true"></span>
+        </div>
+        <div className="facts">
+          <p><span className="k ef">From</span><span className="from"></span></p>
+          <p><span className="k ef">Roast</span><span className="roast"><i data-roast="light">light</i><i data-roast="medium">medium</i><i data-roast="dark">dark</i></span></p>
+          <p><span className="k ef">Made as</span><span className="brew"></span></p>
+          <p><span className="k ef">Bought at</span><span className="at"><MapPin weight="fill" size={17} aria-hidden="true" /><span className="bought"></span></span></p>
+          {/* The review: the beans, and one line under them. Nothing else is said about it. */}
+          <p className="review">
+            <span className="k ef">Review</span>
+            <span className="score" role="img">{[0, 1, 2, 3, 4].map((k) => <CoffeeBean key={k} weight="fill" size={19} aria-hidden="true" />)}</span>
+            <span className="verdict"></span>
+          </p>
+        </div>
+      </div>
+      <div className="list"></div>
+    </div>
+  )
+}

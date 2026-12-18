@@ -1,0 +1,115 @@
+/* Paper and ink for the book.
+   The typeface is a stand-in (Caveat, SIL OFL 1.1) until the owner's own hand is made into a font. */
+
+@font-face {
+  font-family: "Hand";
+  src: url("/paper/caveat-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  /* Paper */
+  --paper: #f7f3ea;
+  --paper-back: #f1ecdf;
+  --paper-edge: rgba(70, 58, 34, 0.16);
+
+  /* Lamy blue: the line, where it shades lighter, where it pools */
+  --blue: #27459b;
+  --blue-light: #5268af;
+  --blue-pool: #3a387e;
+
+  /* Lamy black: a soft black that shades to grey */
+  --black: #222222;
+  --black-light: #4a4a4d;
+  --black-pool: #141414;
+
+  /* Nibs, as font weights of the stand-in. The real fonts will be one file per nib. */
+  --nib-ef: 400;
+  --nib-f: 500;
+  --nib-m: 600;
+  --nib-b: 700;
+
+  --line: 36px;
+  --turn: cubic-bezier(0.3, 0.1, 0.2, 1);
+  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--black);
+  font-family: "Hand", "Bradley Hand", cursive;
+  font-size: 26px;
+  line-height: var(--line);
+  font-weight: var(--nib-f);
+  font-feature-settings: "calt" 1, "liga" 1, "kern" 1;
+  overflow-x: hidden;
+}
+
+/* Two papers: the one written on (data-paper) and the one it lies on (data-ground).
+   Each is a scan of real paper (ambientCG, CC0) reduced to its relief and flecks,
+   multiplied into the stock's colour. */
+:root, [data-paper="smooth"] {
+  --paper: #f7f3ea;
+  --paper-back: #f1ecdf;
+  --paper-edge: rgba(70, 58, 34, 0.16);
+  --blue: #27459b;
+  --blue-light: #5268af;
+  --grain: url("/paper/paper-smooth.webp");
+  --grain-size: 512px 300px;
+}
+:root, [data-ground="smooth"] {
+  --ground: #e2dac8;
+  --ground-grain: url("/paper/paper-smooth.webp");
+  --ground-grain-size: 512px 300px;
+}
+[data-ground="kraft"] {
+  --ground: #bfa678;
+  --ground-grain: url("/paper/paper-kraft.webp");
+  --ground-grain-size: 512px 512px;
+}
+
+body {
+  background-color: var(--ground);
+  background-image: var(--ground-grain);
+  background-size: var(--ground-grain-size);
+  background-blend-mode: multiply;
+}
+
+/* Any paper surface: the stock's colour with its grain multiplied in. */
+.paper {
+  background-color: var(--paper);
+  background-image: var(--grain);
+  background-size: var(--grain-size);
+  background-blend-mode: multiply;
+}
+.paper.verso { background-color: var(--paper-back); }
+
+h1, h2, h3, p { margin: 0; font-weight: inherit; font-size: inherit; }
+
+a, button.link {
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+}
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 2px; }
+
+.ef { font-weight: var(--nib-ef); }
+@media (max-width: 640px) {
+  body { font-size: 23px; --line: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,145 @@
+[
+  {
+    "src": "fuji.jpg",
+    "width": 640,
+    "height": 320,
+    "title": "Fuji over the lake",
+    "place": "Kawaguchiko, Japan",
+    "year": 2024,
+    "featured": true,
+    "note": "Up at five for this. The lake was still for about ten minutes.",
+    "camera": "Fujifilm X100V, 23 mm"
+  },
+  {
+    "src": "peyto.jpg",
+    "width": 427,
+    "height": 640,
+    "title": "The colour of meltwater",
+    "place": "Banff, Canada",
+    "year": 2023,
+    "note": "It really is that colour.",
+    "camera": "Fujifilm X100V, 23 mm"
+  },
+  {
+    "src": "boats.jpg",
+    "width": 880,
+    "height": 660,
+    "title": "Nobody is in a hurry",
+    "place": "Kerala, India",
+    "year": 2022,
+    "note": "Waited an hour for a boat that was already there.",
+    "camera": "Phone",
+    "scribble": "no hurry"
+  },
+  {
+    "src": "kawaguchiko.jpg",
+    "width": 440,
+    "height": 309,
+    "title": "Kawaguchiko",
+    "place": "Yamanashi, Japan",
+    "year": 2024
+  },
+  {
+    "src": "mapourika.jpg",
+    "width": 880,
+    "height": 345,
+    "title": "Before the rain",
+    "place": "Lake Mapourika, New Zealand",
+    "year": 2025,
+    "note": "Ten minutes later I was soaked.",
+    "scribble": "before the rain"
+  },
+  {
+    "src": "masts.jpg",
+    "width": 480,
+    "height": 684,
+    "title": "Masts, no wind",
+    "place": "Valencia, Spain",
+    "year": 2025
+  },
+  {
+    "src": "fusine.jpg",
+    "width": 880,
+    "height": 660,
+    "title": "Larches turning",
+    "place": "Fusine, Italy",
+    "year": 2026
+  },
+  {
+    "src": "rocks.jpg",
+    "width": 880,
+    "height": 443,
+    "title": "Low tide",
+    "place": "Tasmania, Australia",
+    "year": 2025,
+    "scribble": "low tide"
+  },
+  {
+    "src": "yokohama.jpg",
+    "width": 880,
+    "height": 660,
+    "title": "Under the walkway",
+    "place": "Yokohama, Japan",
+    "year": 2024
+  },
+  {
+    "src": "snowride.jpg",
+    "width": 880,
+    "height": 587,
+    "title": "Still cycling",
+    "place": "Québec, Canada",
+    "year": 2023,
+    "note": "Minus eighteen. He overtook me.",
+    "camera": "Ricoh GR III, 28 mm",
+    "scribble": "−18°"
+  },
+  {
+    "src": "tram.jpg",
+    "width": 587,
+    "height": 880,
+    "title": "The 3 comes round",
+    "place": "Moscow, Russia",
+    "year": 2025
+  },
+  {
+    "src": "zagreb.jpg",
+    "width": 880,
+    "height": 660,
+    "title": "Glavni kolodvor",
+    "place": "Zagreb, Croatia",
+    "year": 2022
+  },
+  {
+    "src": "beach.jpg",
+    "width": 880,
+    "height": 660,
+    "title": "Houses above the sand",
+    "place": "Tasmania, Australia",
+    "year": 2025
+  },
+  {
+    "src": "platform.jpg",
+    "width": 880,
+    "height": 496,
+    "title": "Nine minutes late",
+    "place": "Zaandam, Netherlands",
+    "year": 2026
+  },
+  {
+    "src": "fusine2.jpg",
+    "width": 880,
+    "height": 644,
+    "title": "The other shore",
+    "place": "Fusine, Italy",
+    "year": 2026
+  },
+  {
+    "src": "tramsnow.jpg",
+    "width": 880,
+    "height": 516,
+    "title": "End of the line",
+    "place": "Moscow, Russia",
+    "year": 2024,
+    "scribble": "end of the line"
+  }
+]

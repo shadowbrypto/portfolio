@@ -1,0 +1,26 @@
+# How the host (Netlify) builds and serves the site.
+[build]
+  command = "npm run build"
+  publish = "build"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Every address is the book (or the admin page): the app reads the address itself.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# The admin page is not for search engines, and may not be shown inside another site.
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Cache-Control = "no-store"

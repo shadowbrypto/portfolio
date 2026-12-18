@@ -1,0 +1,52 @@
+{
+  "jobs": [
+    {
+      "from": 2024,
+      "to": 2026,
+      "role": "Business Data Analyst",
+      "at": "Trojan Trading",
+      "where": "Remote",
+      "what": "One of the first five. On-chain analytics for a Solana trading platform with $29B+ traded."
+    },
+    {
+      "from": 2019,
+      "to": 2021,
+      "role": "Full Stack Developer",
+      "at": "DBS Bank",
+      "where": "Hyderabad",
+      "what": "Built the Market Risk model inventory app end to end, from what its users needed to frontend and backend."
+    },
+    {
+      "from": 2017,
+      "to": 2019,
+      "role": "Software Engineer",
+      "at": "Oracle",
+      "where": "Hyderabad",
+      "what": "Oracle Payment Interface, for card payments. Started as an intern on a table reservation portal."
+    }
+  ],
+  "projects": [
+    {
+      "title": "Teamline",
+      "summary": "A clock for a remote team: who is at work right now.",
+      "year": 2026,
+      "href": "https://team-line.netlify.app/",
+      "shot": "teamline.jpg"
+    },
+    {
+      "title": "Fuel Go",
+      "summary": "The cheapest way to fill the tank, coupons included.",
+      "year": 2026,
+      "href": "https://go-fuel.netlify.app/",
+      "shot": "fuelgo.jpg"
+    },
+    {
+      "title": "This book",
+      "summary": "The site you are reading, in my own hand.",
+      "year": 2026,
+      "href": "/",
+      "site": "this site",
+      "shot": "this-book.jpg"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "Sai Raghava",
+  "short": "Sai Raghava",
+  "headline": "I build software and take photographs.",
+  "city": "Nuremberg",
+  "photo": "me.jpg",
+  "caption": "me, in the snow",
+  "links": [
+    {
+      "label": "GitHub",
+      "href": ""
+    },
+    {
+      "label": "LinkedIn",
+      "href": "https://www.linkedin.com/in/msairaghava/"
+    },
+    {
+      "label": "Instagram",
+      "href": ""
+    },
+    {
+      "label": "Email",
+      "href": ""
+    }
+  ]
+}
