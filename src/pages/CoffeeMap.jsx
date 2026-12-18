@@ -100,9 +100,6 @@ export default function CoffeeMap() {
       // A town shows the coffee bought there in full (the first, where there were several: the arrows go on from it).
       {
         const i = what.coffee ?? TOWNS[what.town].coffees[0], c = coffees[i]
-        // From a dot, the town comes first: the dot is where the coffee was bought, not where it grew.
-        const t = what.town != null ? TOWNS[what.town] : null
-        $(".town").textContent = t ? (t.coffees.length > 1 ? `${t.coffees.length} coffees bought in ${t.name}. The first:` : `Bought in ${t.name}:`) : ""
         $(".name").textContent = c.name
         $(".sub").textContent = `${i + 1} of ${coffees.length}`
         const pack = $(".pack"), img = pack.querySelector("img")
@@ -113,8 +110,10 @@ export default function CoffeeMap() {
         pack.querySelector(".stand i").textContent = c.origin.split(",")[0]
         $(".from").textContent = c.origin
         $(".bought").textContent = c.place
-        // Said once: where the line above the name gives the town, "Bought at" is left out.
-        $(".bought").closest("p").hidden = !!t
+        // From a dot, the pen goes round the town again, heavier: the dot is where this coffee was bought.
+        const town = $(".bought")
+        town.classList.remove("drawn")
+        if (what.town != null) { void town.offsetWidth; town.classList.add("drawn") }
         $(".brew").textContent = c.brew || ""
         $(".brew").parentElement.hidden = !c.brew
         to.querySelectorAll(".roast i").forEach((el) => el.classList.toggle("is", el.dataset.roast === c.roast))
@@ -254,7 +253,6 @@ export function CoffeeNote() {
         <span className="sub ef"></span>
         <button type="button" className="next" aria-label="The next coffee"><ArrowRight weight="fill" size={16} aria-hidden="true" /></button>
       </p>
-      <p className="town k ef"></p>
       <p className="name"></p>
       <div className="one">
         <div className="pack">
