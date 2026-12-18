@@ -4,13 +4,12 @@ import { useSyncExternalStore } from "react"
 import Book from "./pages/Book"
 import Pad from "./pages/Pad"
 
-// On a phone the book is bound across the middle (Pad); on anything wider it lies on the desk. The phone book is
-// still being worked on: it is shown on the dev server only, and the published site keeps the desk book at every width.
+// On a phone the book is bound across the middle (Pad); on anything wider it lies on the desk.
 const narrow = matchMedia("(max-width: 700px)")
 const watch = (tell) => { narrow.addEventListener("change", tell); return () => narrow.removeEventListener("change", tell) }
 function Reader() {
   const phone = useSyncExternalStore(watch, () => narrow.matches)
-  return phone && import.meta.env.DEV ? <Pad /> : <Book />
+  return phone ? <Pad /> : <Book />
 }
 
 // The admin page (change the book's contents) is fetched only when its address is opened. On the published site
