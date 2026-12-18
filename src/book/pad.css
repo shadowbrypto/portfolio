@@ -1,23 +1,27 @@
 /* The book on a phone (Pad.jsx): the desk book turned a quarter, bound across the middle. The left-hand page is the
    upper one, the right-hand page the lower. Everything is at the desk book's size (a page is 480 by 600) and the
-   whole book, bookmarks and all, is scaled to the screen (--s). Around it, only the kraft. */
+   whole open book is always on the screen: its height sets the scale (--s), and the pages are made as wide as the
+   screen (--pw, never narrower than 480), so the screen is the book and not the desk. */
 html, body { overscroll-behavior: none; }
-.pad { position: fixed; inset: 0; padding: max(6px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom)); touch-action: pinch-zoom; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.pad { position: fixed; inset: 0; overflow: hidden; touch-action: pinch-zoom; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 .pad-fit { position: relative; width: 100%; height: 100%; }
-.pad-book { position: absolute; left: 50%; top: 50%; width: 480px; height: 1200px; margin: -626px 0 0 -240px; transform: scale(var(--s, 0.6)); perspective: 11000px; perspective-origin: 50% 50%; transition: transform 1100ms var(--turn); --corner: 5px; --below: 0; --above: 0; }
+.pad-book { position: absolute; left: 50%; top: var(--y, 5px); width: var(--pw, 480px); height: 1200px; margin: 0 0 0 calc(var(--pw, 480px) / -2); transform-origin: 50% 0; transform: scale(var(--s, 0.6)); perspective: 11000px; perspective-origin: 50% 50%; transition: transform 1100ms var(--turn); --corner: 5px; --below: 0; --above: 0; }
 /* Shut, it is one page tall: it lies in the middle of the screen and moves down as it opens. */
 .pad-book.shut { transform: scale(var(--s, 0.6)) translateY(-300px); }
 
-/* A page. Only the two that lie open are drawn. */
-.pad .face { inset: auto; left: 0; top: 600px; width: 480px; height: 600px; padding: 32px 38px 30px; visibility: hidden; cursor: auto; backface-visibility: visible; -webkit-backface-visibility: visible; border-radius: 0 0 var(--corner) var(--corner); }
+/* A page. Every page stays drawn, so opening at one costs nothing: the two that lie open are on top, in their
+   places, and the rest wait under the lower one, which always covers them. */
+.pad .face { inset: auto; left: 0; top: 600px; width: var(--pw, 480px); height: 600px; padding: 32px 38px 30px; z-index: 1; pointer-events: none; cursor: auto; backface-visibility: visible; -webkit-backface-visibility: visible; border-radius: 0 0 var(--corner) var(--corner); }
 .pad .face { transform: none; }
-.pad .face.verso { top: 0; border-radius: var(--corner) var(--corner) 0 0; }
-.pad .face.lies { visibility: visible; }
+.pad .face.verso { border-radius: var(--corner) var(--corner) 0 0; }
+.pad .face.verso.lies { top: 0; }
+.pad .face:not(.lies) { border-radius: var(--corner); box-shadow: none; }
+.pad .face.lies { z-index: 5; pointer-events: auto; }
 .pad .face a, .pad .face button { cursor: pointer; }
 .pad .face.lies { box-shadow: 0 0 0 0.5px var(--paper-edge), 0 2px 5px rgba(40, 28, 8, 0.42); }
 .pad .pad-book > .cover { display: contents; }
 .pad .face.card.lies { box-shadow: 0 0 0 1px #000, inset 1px 1px 0 rgba(255, 255, 255, 0.1), inset -1px -1px 0 rgba(0, 0, 0, 0.55), 0 2px 5px rgba(40, 28, 8, 0.42); }
-.pad .face.back { top: 600px; border-radius: 0 0 var(--corner) var(--corner); }
+.pad .face.back, .pad .face.back.lies { top: 600px; border-radius: 0 0 var(--corner) var(--corner); }
 /* The paper rolls into the binding: a soft shade along that edge of each page. */
 .pad .face::before { left: 0; right: 0; width: auto; top: 0; bottom: auto; height: 70px; background: linear-gradient(to bottom, rgba(50, 38, 14, 0.2), rgba(50, 38, 14, 0.05) 22px, transparent); }
 .pad .face.verso::before { top: auto; bottom: 0; background: linear-gradient(to top, rgba(50, 38, 14, 0.2), rgba(50, 38, 14, 0.05) 22px, transparent); }
@@ -26,20 +30,21 @@ html, body { overscroll-behavior: none; }
 .pad .foot { display: none; }
 
 /* The turning leaf: strips hinged one on the next, the first on the binding. */
-.pad .flip { position: absolute; left: 0; top: 600px; width: 480px; height: 0; z-index: 8; transform-style: preserve-3d; }
-.pad .strip { position: absolute; left: 0; width: 480px; height: 25.6px; transform-origin: 50% 0; transform-style: preserve-3d; will-change: transform; }
-.pad .w { position: absolute; left: 0; top: 0; width: 480px; height: 25.6px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.pad .flip { position: absolute; left: 0; top: 600px; width: var(--pw, 480px); height: 0; z-index: 8; transform-style: preserve-3d; }
+.pad .strip { position: absolute; left: 0; width: var(--pw, 480px); height: 43.5px; transform-origin: 50% 0; transform-style: preserve-3d; will-change: transform; }
+.pad .w { position: absolute; left: 0; top: 0; width: var(--pw, 480px); height: 43.5px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .pad .w.back { transform: rotateX(180deg); }
-.pad .w > .face.copy { visibility: visible; border-radius: 0; }
+.pad .w > .face.copy { border-radius: 0; z-index: auto; }
+.pad .flip.waits { visibility: hidden; }
 .pad .w > .face.copy::before { display: none; }
 /* Tipped away from the lamp a strip darkens; its back, coming over, is in the page's own shadow until it lies. */
 .pad .w .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(36, 26, 8, var(--a0, 0)), rgba(36, 26, 8, var(--a1, 0))); }
 /* What the leaf in the air does to the pages under it: its shadow falls on the one it is coming down on. */
-.pad .cast { position: absolute; left: 0; width: 480px; height: 600px; z-index: 6; pointer-events: none; opacity: 0; }
+.pad .cast { position: absolute; left: 0; width: var(--pw, 480px); height: 600px; z-index: 6; pointer-events: none; opacity: 0; }
 /* The eye is far above the book: a page in the air must stay the width of the book it is bound into. Seen from
    close it swells past the book's sides as it rises and looks like a loose sheet. */
 /* Where the leaf leaves the binding, the fold is in its own shadow while the leaf is in the air. */
-.pad .flip::before { content: ""; position: absolute; left: 0; top: -7px; width: 480px; height: 14px; background: linear-gradient(to bottom, transparent, rgba(40, 28, 8, 0.34) 50%, transparent); opacity: calc(var(--below) + var(--above)); pointer-events: none; }
+.pad .flip::before { content: ""; position: absolute; left: 0; top: -7px; width: var(--pw, 480px); height: 14px; background: linear-gradient(to bottom, transparent, rgba(40, 28, 8, 0.34) 50%, transparent); opacity: calc(var(--below) + var(--above)); pointer-events: none; }
 .pad .turning .cast.below { top: 600px; border-radius: 0 0 var(--corner) var(--corner); background: linear-gradient(to bottom, rgba(40, 28, 8, 0.55), rgba(40, 28, 8, 0.3) 30%, rgba(40, 28, 8, 0.14)); opacity: var(--below); }
 .pad .turning .cast.above { top: 0; border-radius: var(--corner) var(--corner) 0 0; background: linear-gradient(to top, rgba(40, 28, 8, 0.55), rgba(40, 28, 8, 0.3) 30%, rgba(40, 28, 8, 0.14)); opacity: var(--above); }
 /* The last strip is the page's foot: it keeps the page's two soft corners while it is in the air. */
@@ -48,8 +53,7 @@ html, body { overscroll-behavior: none; }
 /* The bookmarks on a phone: four tabs under the book, tucked a little under its foot. Each is a rectangle cut from inside its drawing (the widest piece the
    triangle holds at the tab's shape, so the pattern fills it edge to edge) with the section's name pasted on it (the desk's paper, hairline and label), a hair off straight. None is ever
    faded: the open section's is drawn out further and throws the longer shadow. */
-.pad-tabs { position: absolute; left: 0; top: 1200px; width: 480px; display: flex; justify-content: space-between; padding: 0 14px; z-index: 4; }
-.pad-book .face { z-index: 5; }
+.pad-tabs { position: absolute; left: 0; top: 1200px; width: var(--pw, 480px); display: flex; justify-content: space-between; padding: 0 14px; z-index: 4; }
 .pad-tabs .tab { position: relative; width: 106px; height: 46px; margin-top: -14px; padding: 0; border: 0; font: inherit; color: var(--blue); cursor: pointer; background: var(--art) -49px -56px / 204px 102px no-repeat var(--paper); box-shadow: 0 0 0 1px #141414; border-radius: 0 0 3px 2px; filter: drop-shadow(1px 2px 2px rgba(40, 28, 8, 0.4)); transition: translate 260ms var(--settle), filter 260ms; }
 .pad-tabs .tab:nth-child(1) { rotate: -0.8deg; } .pad-tabs .tab:nth-child(2) { rotate: 0.6deg; } .pad-tabs .tab:nth-child(3) { rotate: -0.4deg; } .pad-tabs .tab:nth-child(4) { rotate: 0.9deg; }
 .pad-tabs .tab b { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; height: 19px; padding: 0 7px; white-space: nowrap; font-weight: var(--nib-m); font-size: 17px; line-height: 18px; background: var(--paper); box-shadow: 0 0 0 1px #222, 0 1px 3px rgba(0, 0, 0, 0.5); }
@@ -58,3 +62,11 @@ html, body { overscroll-behavior: none; }
 .pad-tabs .tab:active { translate: 0 4px; }
 .pad-tabs .tab:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .pad-book { transition: none; } }
+
+/* Coffee on a phone: the page is wider than it is on the desk and no taller, so the map keeps to a width that leaves
+   room under it, and the stamps lie in two rows however many there are (never a third, which the binding would cut). */
+.pad .worldbox { max-width: 540px; margin-left: auto; margin-right: auto; }
+.pad .stamps.pile { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 59px); justify-content: center; margin-right: 0; }
+/* Filled a column at a time, so the odd ones are the upper row; the lower row starts a little further in. */
+.pad .stamps.pile .stamp:nth-child(n) { --row: 0px; }
+.pad .stamps.pile .stamp:nth-child(even) { --row: 15px; z-index: 1; }

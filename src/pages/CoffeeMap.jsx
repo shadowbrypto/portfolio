@@ -25,7 +25,7 @@ function InkButton({ sign, label, className = "" }) {
 }
 
 // The world drawn with the pen and a blue dot wherever coffee was bought; beneath it the coffees as stamps.
-// Pointing at a stamp or a dot writes what it is on the facing page; a click keeps it there.
+// Pointing at a stamp or a dot writes the coffee on the facing page and lifts its stamp; a click keeps it there.
 // The map can be looked at closer: wheel or pinch, drag to move, the two buttons, a double click.
 // The page is rendered once and the book works on it directly, so all of this moves by hand, not through React.
 export default function CoffeeMap() {
@@ -84,7 +84,7 @@ export default function CoffeeMap() {
       raf = requestAnimationFrame(step)
     }
 
-    // What the facing page says: one coffee in full, or everything bought in one town.
+    // What the facing page says: one coffee in full.
     const note = () => document.querySelector("[data-coffee-note]")
     const VERDICT = ["", "Bad. Never again.", "Not for me.", "Fine. Nothing to write home about.", "Good. I would buy it again.", "Would buy it again tomorrow."]
     let kept = { coffee: 0 }, shown
@@ -97,17 +97,14 @@ export default function CoffeeMap() {
       const to = note()
       if (!to || same) return
       const $ = (q) => to.querySelector(q)
-      const town = what.town != null
-      to.classList.toggle("town", town)
-      if (town) {
-        const t = TOWNS[what.town]
-        $(".name").textContent = t.name
-        $(".sub").textContent = t.coffees.length === 1 ? "One coffee bought here." : `${t.coffees.length} coffees bought here.`
-        $(".list").replaceChildren(...t.coffees.map((i) => { const p = document.createElement("p"); p.textContent = `${coffees[i].name}, ${coffees[i].origin}`; return p }))
-      } else {
-        const c = coffees[what.coffee], i = what.coffee
+      // A town shows the coffee bought there in full (the first, where there were several: the arrows go on from it).
+      {
+        const i = what.coffee ?? TOWNS[what.town].coffees[0], c = coffees[i]
+        // From a dot, the town comes first: the dot is where the coffee was bought, not where it grew.
+        const t = what.town != null ? TOWNS[what.town] : null
+        $(".town").textContent = t ? (t.coffees.length > 1 ? `${t.coffees.length} coffees bought in ${t.name}. The first:` : `Bought in ${t.name}:`) : ""
         $(".name").textContent = c.name
-        $(".sub").textContent = `${what.coffee + 1} of ${coffees.length}`
+        $(".sub").textContent = `${i + 1} of ${coffees.length}`
         const pack = $(".pack"), img = pack.querySelector("img")
         pack.classList.toggle("bare", !c.photo)
         pack.style.rotate = `${((lean(i + 11) - 0.5) * 5).toFixed(1)}deg`
@@ -116,6 +113,8 @@ export default function CoffeeMap() {
         pack.querySelector(".stand i").textContent = c.origin.split(",")[0]
         $(".from").textContent = c.origin
         $(".bought").textContent = c.place
+        // Said once: where the line above the name gives the town, "Bought at" is left out.
+        $(".bought").closest("p").hidden = !!t
         $(".brew").textContent = c.brew || ""
         $(".brew").parentElement.hidden = !c.brew
         to.querySelectorAll(".roast i").forEach((el) => el.classList.toggle("is", el.dataset.roast === c.roast))
@@ -255,6 +254,7 @@ export function CoffeeNote() {
         <span className="sub ef"></span>
         <button type="button" className="next" aria-label="The next coffee"><ArrowRight weight="fill" size={16} aria-hidden="true" /></button>
       </p>
+      <p className="town k ef"></p>
       <p className="name"></p>
       <div className="one">
         <div className="pack">
@@ -274,7 +274,6 @@ export function CoffeeNote() {
           </p>
         </div>
       </div>
-      <div className="list"></div>
     </div>
   )
 }

@@ -24,7 +24,7 @@ const LAST = LEAVES.length
 const MARKS = [{ at: 1, label: "About Me", art: "rings" }, { at: 2, label: "Work", art: "petals" }, { at: 3, label: "Photos", art: "cells" }, { at: 4, label: "Coffee", art: "steps" }]
 const PATHS = ["/", "/about", "/work", "/photos", "/coffee", "/coffee"]
 const NAMES = ["", "About Me", "Work", "Photos", "Coffee", "The last page"]
-const STRIPS = 24, PAGE = 600
+const STRIPS = 14, PAGE = 600
 
 // The pages are rendered once; after that the book moves them itself and React leaves them alone.
 const Pages = memo(function Pages() {
@@ -71,7 +71,7 @@ const dark = (a, back) => {
 }
 
 export default function Pad() {
-  const book = useRef(null), at = useRef(0), busy = useRef(false), want = useRef(null)
+  const book = useRef(null), at = useRef(0), busy = useRef(false), want = useRef(null), ready = useRef(new Map()), idle = useRef(0)
   const navigate = useNavigate(), { pathname } = useLocation()
   const path = useRef(pathname)
   path.current = pathname
@@ -98,13 +98,13 @@ export default function Pad() {
   // does: lifted by its far edge, which leads, while the part by the binding follows. Each strip holds a copy of
   // the page's front and, behind it, of its back, and is no larger than itself (a strip-wide box that hides the
   // rest of the copy), so a phone holds twelve slivers and not twenty-four pages.
-  const turnLeaf = (i, forward, dur, quick, delay, cast) => new Promise((done) => {
+  // The strips of one leaf, made ahead of the turn: copying a page fourteen times over is the slow part on a phone,
+  // so the leaves that can be turned next (the one ahead and the one behind) are cut while the book lies still, and
+  // a turn starts at once. They wait out of sight, and are cut again when a page changes what it shows.
+  const cut = (i) => {
     const el = book.current, front = el.querySelector(`[data-recto="${i}"]`), back = el.querySelector(`[data-verso="${i}"]`)
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches
-    if (still) return done(null)
     const sh = PAGE / STRIPS, flip = document.createElement("div"), strips = []
-    const card = front.classList.contains("card"), lag = card ? 0.05 : quick ? 0.26 : 0.3
-    flip.className = "flip"
+    flip.className = "flip waits"
     let parent = flip
     for (let k = 0; k < STRIPS; k++) {
       const st = document.createElement("div"), shades = []
@@ -121,8 +121,34 @@ export default function Pad() {
       parent.append(st); parent = st; strips.push({ st, shades })
     }
     el.append(flip)
-    const from = performance.now() + delay
+    return { flip, strips, card: front.classList.contains("card") }
+  }
+  const drop = () => { clearTimeout(idle.current); ready.current.forEach((c) => c.flip.remove()); ready.current.clear() }
+  const prepare = () => {
+    clearTimeout(idle.current)
+    idle.current = setTimeout(() => {
+      if (busy.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+      const t = at.current, wanted = [t, t - 1].filter((i) => i >= 0 && i < LAST)
+      ready.current.forEach((c, i) => { if (!wanted.includes(i)) { c.flip.remove(); ready.current.delete(i) } })
+      // One at a time, so cutting never holds a finger up.
+      const next = wanted.find((i) => !ready.current.has(i))
+      if (next === undefined) return
+      ready.current.set(next, cut(next))
+      prepare()
+    }, 260)
+  }
+
+  const turnLeaf = (i, forward, dur, quick, delay, cast) => new Promise((done) => {
+    const el = book.current
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done(null)
+    const made = ready.current.get(i) || cut(i)
+    ready.current.delete(i)
+    const { flip, strips } = made, lag = made.card ? 0.05 : quick ? 0.26 : 0.3
+    flip.classList.remove("waits")
+    // The clock starts once the strips have been drawn the first time, so a slow first frame is not a jump.
+    let from = 0, drawn = 0
     const frame = (now) => {
+      if (drawn < 2) { drawn++; from = now + delay }
       const p = unit((now - from) / dur)
       let before = 0
       strips.forEach(({ st, shades }, k) => {
@@ -162,11 +188,15 @@ export default function Pad() {
       el.classList.add("turning")
       const flips = await Promise.all(leaves.map((i, k) => turnLeaf(i, forward, LEAVES[i].card ? 1450 : quick ? 820 : 1150, quick, k * 150, cast)))
       settle(to)
+      // The page that now lies there is already drawn under the leaf: the leaf is taken away a frame later, so there
+      // is never a moment with neither.
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))
       flips.forEach((f) => f && f.remove())
       el.classList.remove("turning")
       if (want.current !== null) { to = want.current; want.current = null }
     }
     busy.current = false
+    prepare()
   }
   const goRef = useRef(go)
   goRef.current = go
@@ -174,14 +204,24 @@ export default function Pad() {
   // The size: everything is drawn at the desk book's size and scaled to fit the screen, bookmarks included.
   useLayoutEffect(() => {
     const el = book.current, box = el.parentElement
-    const fit = () => { const r = box.getBoundingClientRect(); el.style.setProperty("--s", Math.min(r.width / 492, r.height / 1262).toFixed(4)) }
+    // The whole open book is always on the screen, so its height sets the scale; the pages are then made as wide as
+    // the screen (never narrower than the desk book's), so the screen is the book and not the desk.
+    const pad = el.closest(".pad")
+    const fit = () => {
+      const w = pad.clientWidth, h = pad.clientHeight, k = Math.min((w - 8) / 480, (h - 8) / 1250), pw = Math.max(480, Math.min(780, (w - 8) / k))
+      el.style.setProperty("--s", k.toFixed(4)); el.style.setProperty("--pw", `${pw.toFixed(1)}px`)
+      el.style.setProperty("--y", `${Math.max(4, (h - 1250 * k) / 2).toFixed(1)}px`)
+    }
     fit()
     const ro = new ResizeObserver(fit)
-    ro.observe(box)
+    ro.observe(pad)
     const start = PATHS.indexOf(path.current)
     settle(start > 0 ? start : 0)
+    prepare()
+    const changed = () => { if (!busy.current) { drop(); prepare() } }
+    el.addEventListener("pagechange", changed)
     if (import.meta.env.DEV) window.__pad = { go: (n) => goRef.current(n), at: () => at.current }
-    return () => ro.disconnect()
+    return () => { ro.disconnect(); el.removeEventListener("pagechange", changed); drop() }
   }, [])
 
   // The address changed some other way (back, forward, a slip inside the cover): open the book there.
