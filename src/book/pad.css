@@ -31,39 +31,27 @@ html, body { overscroll-behavior: none; }
 .pad .open-hint { bottom: 40px; }
 .pad .foot { display: none; }
 
-/* The turning leaf: strips hinged one on the next, the first on the binding. */
-.pad .flip { position: absolute; left: 0; top: 600px; width: var(--pw, 480px); height: 0; z-index: 2; transform-style: preserve-3d; }
-.pad .strip { position: absolute; left: 0; width: var(--pw, 480px); height: 43.5px; transform-origin: 50% 0; transform-style: preserve-3d; will-change: transform; }
-.pad .w { position: absolute; left: 0; top: 0; width: var(--pw, 480px); height: 43.5px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.pad .w.back { transform: rotateX(180deg); }
-.pad .w > .face.copy { border-radius: 0; z-index: auto; visibility: visible; transform: none; will-change: auto; box-shadow: none; }
-.pad .w > .face.copy::before { display: none; }
-/* Safari hides the back of each sheet it draws separately, not of what is on it: the copy and the shade are told too. */
-.pad .w > .face.copy, .pad .w > .shade { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-/* Tipped away from the lamp a strip darkens; its back, coming over, is in the page's own shadow until it lies. */
-.pad .w .shade { position: absolute; inset: 0; pointer-events: none; background: rgb(36, 26, 8); opacity: 0; will-change: opacity; }
-/* What the leaf in the air does to the pages under it: its shadow falls on the one it is coming down on. */
-.pad .cast { position: absolute; left: 0; width: var(--pw, 480px); height: 600px; z-index: 6; pointer-events: none; opacity: 0; will-change: opacity; }
-/* The eye is far above the book: a page in the air must stay the width of the book it is bound into. Seen from
-   close it swells past the book's sides as it rises and looks like a loose sheet. */
-/* Where the leaf leaves the binding, the fold is in its own shadow while the leaf is in the air. */
-.pad .flip .fold { position: absolute; left: 0; top: -7px; width: var(--pw, 480px); height: 14px; background: linear-gradient(to bottom, transparent, rgba(40, 28, 8, 0.34) 50%, transparent); opacity: 0; will-change: opacity; pointer-events: none; }
-.pad .cast.below { top: 600px; border-radius: 0 0 var(--corner) var(--corner); background: linear-gradient(to bottom, rgba(40, 28, 8, 0.55), rgba(40, 28, 8, 0.3) 30%, rgba(40, 28, 8, 0.14)); }
-.pad .cast.above { top: 0; border-radius: var(--corner) var(--corner) 0 0; background: linear-gradient(to top, rgba(40, 28, 8, 0.55), rgba(40, 28, 8, 0.3) 30%, rgba(40, 28, 8, 0.14)); }
-/* The last strip is the page's foot: it keeps the page's two soft corners while it is in the air. */
-.pad .strip:not(:has(.strip)) > .w { border-radius: 0 0 var(--corner) var(--corner); }
+/* The leaf in the air is drawn on one sheet of glass over the book (book/sheet.js). */
+.pad-sheet { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 8; pointer-events: none; }
+.pad-note { position: absolute; left: 0; right: 0; top: 6px; z-index: 9; margin: 0; text-align: center; font-size: 15px; line-height: 18px; color: var(--black); pointer-events: none; }
 
-/* The bookmarks on a phone: four tabs under the book, tucked a little under its foot. Each is a rectangle cut from inside its drawing (the widest piece the
-   triangle holds at the tab's shape, so the pattern fills it edge to edge) with the section's name pasted on it (the desk's paper, hairline and label), a hair off straight. None is ever
-   faded: the open section's is drawn out further and throws the longer shadow. */
-.pad-tabs { position: absolute; left: 0; top: 1200px; width: var(--pw, 480px); display: flex; justify-content: space-between; padding: 0 14px; z-index: 4; }
-.pad-tabs .tab { position: relative; width: 106px; height: 46px; margin-top: -14px; padding: 0; border: 0; font: inherit; color: var(--blue); cursor: pointer; background: var(--art) -49px -56px / 204px 102px no-repeat var(--paper); box-shadow: 0 0 0 1px #141414; border-radius: 0 0 3px 2px; filter: drop-shadow(1px 2px 2px rgba(40, 28, 8, 0.4)); transition: translate 260ms var(--settle), filter 260ms; }
-.pad-tabs .tab:nth-child(1) { rotate: -0.8deg; } .pad-tabs .tab:nth-child(2) { rotate: 0.6deg; } .pad-tabs .tab:nth-child(3) { rotate: -0.4deg; } .pad-tabs .tab:nth-child(4) { rotate: 0.9deg; }
-.pad-tabs .tab b { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; height: 19px; padding: 0 7px; white-space: nowrap; font-weight: var(--nib-m); font-size: 17px; line-height: 18px; background: var(--paper); box-shadow: 0 0 0 1px #222, 0 1px 3px rgba(0, 0, 0, 0.5); }
-.pad-tabs .tab[aria-current="true"] { translate: 0 9px; filter: drop-shadow(1px 4px 4px rgba(40, 28, 8, 0.46)); }
-.pad-tabs .tab[aria-current="true"] b { font-weight: var(--nib-b); }
-.pad-tabs .tab:active { translate: 0 4px; }
-.pad-tabs .tab:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+/* The bookmarks, as on the desk (book.css: .mark), the other way up: each is a fold over the foot of its own page.
+   The triangle hangs past the foot and plain paper comes up from under it and lies 36 px on the page, cut by hand.
+   The pages lying on top cover the fold, so only the open page's is seen whole. On a turned page the bookmark
+   stands past the head and is seen from behind: the triangle and its name, no fold. */
+.pad-marks { position: absolute; inset: 0; pointer-events: none; }
+.pad-mark { position: absolute; left: calc(16px + var(--k) * (var(--pw, 480px) - 32px - 84px) / 3); top: 1164px; width: 84px; height: 84px; z-index: 0; pointer-events: none; }
+.pad-mark.open { z-index: 6; }
+.pad-mark.turned { top: -48px; }
+.pad-mark.away { visibility: hidden; }
+.pad-mark .mark { top: 0; left: 0; right: auto; transform: none; transform-origin: 42px 42px; rotate: 180deg; translate: none !important; cursor: pointer; }
+.pad-mark .mark b { rotate: 180deg; }
+.pad-mark .mark span, .pad-mark .mark:hover span, .pad-mark .mark:focus-visible span, .pad-mark .mark[data-away] span:first-child { filter: drop-shadow(-1px -2px 2px rgba(40, 28, 8, 0.4)); transition: none; }
+.pad-mark.turned .mark, .pad-mark.turned .mark b { rotate: none; }
+.pad-mark.turned .mark span, .pad-mark.turned .mark:hover span, .pad-mark.turned .mark:focus-visible span { filter: drop-shadow(1px -1px 2px rgba(40, 28, 8, 0.4)); }
+.pad-mark.turned .mark span:first-child i { inset: 0 0 12px 0; clip-path: var(--tri); }
+.pad-mark.turned .mark span:first-child::before { inset: -1px -1px 12px -1px; clip-path: var(--tri-line); }
+.pad-mark .mark:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .pad-book { transition: none; } }
 
 /* Coffee on a phone: the page is wider than it is on the desk and no taller, so the map keeps to a width that leaves

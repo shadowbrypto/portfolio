@@ -1,4 +1,4 @@
-// The turning page of the phone book as a real sheet (the trial at /lab): one mesh per leaf in the air, bent on
+// The turning page of the phone book as a real sheet : one mesh per leaf in the air, bent on
 // the binding, lit by the book's lamp and throwing a shadow on the pages under it. Nothing on the page itself moves
 // while a leaf turns: the whole turn is one small drawing a frame. three.js (MIT).
 import {
@@ -26,7 +26,7 @@ function bend(u, e, lag, way) {
 
 export function createSheets(book, host) {
   const canvas = document.createElement("canvas")
-  canvas.className = "lab-sheet"
+  canvas.className = "pad-sheet"
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setClearColor(0x000000, 0)
   renderer.shadowMap.enabled = true

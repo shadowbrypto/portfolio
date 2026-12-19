@@ -35,6 +35,7 @@ A new content field is added in three places together: the page that shows it, t
 - `src/book/world.js`: the world map's outline, generated (the script is in the archive, `map/make-world.py`)
 - `src/book/engine.js`: the book as an object (turning, piles). It works on the DOM that `Book.jsx` renders once; React must not re-render the leaves.
 - `src/book/turner.js`: the turning page as a WebGL sheet
+- `src/pages/Pad.jsx`, `src/book/pad.css`: the book on a phone (below 700 px), bound across the middle. `src/book/sheet.js` is its turning page as a WebGL sheet and `src/book/shot.js` photographs a page for it.
 - `src/book/nib.js`: the nib pointer, the ink and the pen-test slip
 - `src/book/paper.css`, `book.css`, `paper.js`: paper, inks, the book's styles. The styles are put on the page only while a paper page is shown (`layPaper`).
 - `public/paper/`: font, paper scans, bookmark drawings, pointer artwork

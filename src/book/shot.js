@@ -22,7 +22,7 @@ async function css() {
     .snap .pad { position: relative; inset: auto; overflow: visible; }
     .snap .pad-book { position: relative; left: 0; top: 0; margin: 0; height: 648px; transform: none; perspective: none; transition: none; }
     .snap .face { top: var(--room, 0px) !important; transform: none !important; visibility: visible !important; box-shadow: none !important; will-change: auto !important; }
-    .snap .lab-mark { visibility: visible !important; }
+    .snap .pad-mark { visibility: visible !important; }
     .snap * { animation: none !important; transition: none !important; }`
 }
 
@@ -58,7 +58,7 @@ export async function shoot(face, k = 2, mark = null) {
   if (face.parentElement.classList.contains("cover")) { const cover = document.createElement("div"); cover.className = face.parentElement.className; cover.append(copy); shell.append(cover) } else shell.append(copy)
   if (mark) {
     const tag = mark.cloneNode(true)
-    tag.className = `lab-mark ${upper ? "turned" : "open"}`
+    tag.className = `pad-mark ${upper ? "turned" : "open"}`
     tag.style.top = `${upper ? 0 : 600 - 36}px`
     shell.append(tag)
   }

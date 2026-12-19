@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef } from "react"
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import paperCss from "../book/paper.css?inline"
 import bookCss from "../book/book.css?inline"
@@ -7,27 +7,34 @@ import { layPaper } from "../book/paper"
 import { profile } from "../content"
 import { Inside, SoFar } from "./Book"
 import { AboutPage, CoffeeNotePage, CoffeePage, CoverPage, JobsPage, PhotoPage, PrintsPage, SidePage } from "./Pages"
+import { shoot } from "../book/shot"
 
 // The book on a phone: the same book, turned a quarter so it is bound across the middle of the screen. What is the
 // left-hand page on the desk is the upper page here and the right-hand page is the lower one; a page is lifted by
 // its foot and goes up and over the binding. The pages are the desk book's own, at its size (480 by 600), and the
 // whole of it is scaled to the screen. No pen and no desk: a finger turns pages.
-export const LEAVES = [
+//
+// The leaf in the air is one sheet drawn by the graphics chip (book/sheet.js) from a photograph of the page
+// (book/shot.js), so nothing on the page moves or is drawn again while it turns:
+// - the leaf follows the finger: drag it over and let go, and it falls the way it was going, at the speed it had;
+// - a tap on a page turns it (the lower page for what comes next, the upper to go back), a finger held down keeps
+//   the pages coming, faster as they go, and a stroke across turns one;
+// - leaves are on their own: one can be taken while another is still coming down.
+const LEAVES = [
   { card: true, recto: <CoverPage hint="swipe up to open" />, verso: <Inside /> },
   { recto: <AboutPage marks="foot" />, verso: <JobsPage /> },
   { recto: <SidePage />, verso: <PhotoPage /> },
   { recto: <PrintsPage />, verso: <CoffeePage /> },
   { recto: <CoffeeNotePage />, verso: <SoFar /> },
 ]
-export const LAST = LEAVES.length
+const LAST = LEAVES.length
 // How many leaves are turned when each section lies open, and the address and name of each opening.
-export const MARKS = [{ at: 1, label: "About Me", art: "rings" }, { at: 2, label: "Work", art: "petals" }, { at: 3, label: "Photos", art: "cells" }, { at: 4, label: "Coffee", art: "steps" }]
+const MARKS = [{ at: 1, label: "About Me", art: "rings" }, { at: 2, label: "Work", art: "petals" }, { at: 3, label: "Photos", art: "cells" }, { at: 4, label: "Coffee", art: "steps" }]
 const PATHS = ["/", "/about", "/work", "/photos", "/coffee", "/coffee"]
-export const NAMES = ["", "About Me", "Work", "Photos", "Coffee", "The last page"]
-const STRIPS = 14, PAGE = 600
+const NAMES = ["", "About Me", "Work", "Photos", "Coffee", "The last page"]
 
 // The pages are rendered once; after that the book moves them itself and React leaves them alone.
-export const Pages = memo(function Pages() {
+const Pages = memo(function Pages() {
   // A card page keeps the desk cover's own wear: it is found by its place in a cover, so each has one round it.
   const face = (leaf, i, side) => {
     const el = <div key={side + i} {...{ [`data-${side}`]: i }} className={`face ${side} ${leaf.card ? "card" : "paper"}`}>{leaf[side]}</div>
@@ -42,294 +49,368 @@ export const Pages = memo(function Pages() {
   )
 })
 
-// The bookmarks on a phone are plain tabs under the book: a strip of each drawing with the section's name pasted on
-// it, the same paper, hairline and label as on the desk, without the fold.
-export const Marks = memo(function Marks() {
+const smooth = (x) => x * x * x * (x * (x * 6 - 15) + 10)
+const unit = (x) => Math.min(1, Math.max(0, x))
+const mix = (a, b, t) => a + (b - a) * unit(t)
+// A leaf let go: it leaves at the speed the finger had and settles onto the page.
+const fall = (g, launch) => { const g2 = g * g, g3 = g2 * g; return (g3 - 2 * g2 + g) * launch + (3 * g2 - 2 * g3) }
+const USED = "a, button, input, textarea, select, label, [data-still], .worldbox"
+
+// The bookmarks: the desk book's own (book.css: .mark), one on the leaf each section opens at.
+const Marks = memo(function Marks() {
   return (
-    <nav className="pad-tabs" aria-label="Sections">
-      {MARKS.map((m) => (
-        <button key={m.at} type="button" className="tab" data-art={m.art} data-at={m.at} aria-label={`Open at ${m.label}`}><b>{m.label}</b></button>
+    <nav className="pad-marks" aria-label="Sections">
+      {MARKS.map((m, k) => (
+        <div key={m.at} className="pad-mark" data-at={m.at} style={{ "--k": k }}>
+          <button type="button" className="mark" data-art={m.art} aria-label={`Open at ${m.label}`}><span><i></i><b>{m.label}</b></span></button>
+        </div>
       ))}
     </nav>
   )
 })
 
-// The turn is the desk book's own, the other way up (engine.js): the hand takes the far edge and carries it over,
-// the paper at the binding is held and follows late, and between the two the sheet takes the curve of a strip held
-// at one end. The same curve, the same lamp, the same times; card is stiff and slower.
-const smooth = (x) => x * x * x * (x * (x * 6 - 15) + 10)
-const unit = (x) => Math.min(1, Math.max(0, x))
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-function angle(u, p, lag, over) {
-  const edge = 180 * smooth(unit(p * (1 + lag))), spine = 180 * smooth(unit(p * (1 + lag) - lag))
-  const a = spine + (edge - spine) * (1 - (1 - u) * (1 - u))
-  return over ? a : 180 - a
-}
-const dark = (a, back) => {
-  const lit = (0.4 * Math.sin((a * Math.PI) / 180) + 0.86 * Math.cos((a * Math.PI) / 180)) * (back ? -1 : 1)
-  return (unit((0.86 - lit) / 0.86) * 0.46).toFixed(3)
-}
-
 export default function Pad() {
-  const book = useRef(null), at = useRef(0), busy = useRef(false), want = useRef(null), ready = useRef(new Map()), idle = useRef(0)
+  const book = useRef(null), pad = useRef(null), api = useRef(null)
+  const [plain, setPlain] = useState(false)
   const navigate = useNavigate(), { pathname } = useLocation()
-  const path = useRef(pathname)
-  path.current = pathname
+  const path = useRef(pathname), nav = useRef(navigate)
+  path.current = pathname; nav.current = navigate
 
   useLayoutEffect(() => layPaper(paperCss, bookCss, padCss), [])
 
-  // Which two pages lie open: the back of leaf `top` above the binding, the front of leaf `bottom` below it.
-  const lay = (top, bottom) => {
-    const el = book.current
-    el.querySelectorAll("[data-recto]").forEach((f) => f.classList.toggle("lies", +f.dataset.recto === bottom))
-    el.querySelectorAll("[data-verso]").forEach((f) => f.classList.toggle("lies", +f.dataset.verso === top))
-  }
-  const settle = (t) => {
-    const el = book.current
-    at.current = t
-    lay(t - 1, t)
-    el.classList.toggle("shut", t === 0)
-    el.querySelectorAll(".pad-tabs .tab").forEach((m) => { if (+m.dataset.at === t) m.setAttribute("aria-current", "true"); else m.removeAttribute("aria-current") })
-    document.title = t === 0 || !NAMES[t] ? profile.name : `${NAMES[t]} · ${profile.name}`
-    if (PATHS[t] !== path.current) { path.current = PATHS[t]; navigate(PATHS[t]) }
-  }
+  useEffect(() => {
+    const el = book.current, host = pad.current
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+    let gl = null, at = 0, turns = [], raf = 0, last = 0, round = 0, waiting = 0, gone = false
 
-  // One leaf goes over. It is cut across into strips, each hinged on the one before, so the page bends as paper
-  // does: lifted by its far edge, which leads, while the part by the binding follows. Each strip holds a copy of
-  // the page's front and, behind it, of its back, and is no larger than itself.
-  //
-  // A phone is slow at three things, and a turn does none of them while it runs:
-  // - copying pages: the leaf ahead and the leaf behind are cut while the book lies still, and lie ready, already
-  //   drawn, under the open pages;
-  // - drawing: nothing is painted during a turn. Strips only turn and their shades only fade, which the browser
-  //   does with the pictures it already has;
-  // - script: the whole turn is worked out beforehand and handed to the browser as animations, so it runs at the
-  //   screen's own rate whatever the page's script is doing.
-  const cut = (i, forward) => {
-    const el = book.current, front = el.querySelector(`[data-recto="${i}"]`), back = el.querySelector(`[data-verso="${i}"]`)
-    const sh = PAGE / STRIPS, flip = document.createElement("div"), fold = document.createElement("div"), strips = []
-    flip.className = "flip"
-    fold.className = "fold"
-    flip.append(fold)
-    let parent = flip
-    for (let k = 0; k < STRIPS; k++) {
-      const st = document.createElement("div"), shades = [], sides = []
-      st.className = "strip"
-      st.style.top = `${k ? sh : 0}px`
-      // Where it waits: lying on the page it will leave.
-      if (!k && !forward) st.style.transform = "rotateX(180deg)"
-      for (const [side, src, y] of [["front", front, -k * sh], ["back", back, -(PAGE - (k + 1) * sh)]]) {
-        const w = document.createElement("div"), copy = src.cloneNode(true), shade = document.createElement("div")
-        w.className = `w ${side}${src.parentElement.classList.contains("cover") ? " cover" : ""}`
-        copy.classList.remove("lies", "near"); copy.classList.add("copy"); copy.style.top = `${y}px`
-        copy.removeAttribute("data-recto"); copy.removeAttribute("data-verso")
-        shade.className = "shade"
-        // Which side of a strip faces the eye is said outright (Safari does not reliably hide the back of a sheet).
-        if ((side === "back") === forward) w.style.opacity = 0
-        w.append(copy, shade); st.append(w); shades.push(shade); sides.push(w)
-      }
-      parent.append(st); parent = st; strips.push({ st, shades, sides })
+    const face = (side, i) => el.querySelector(`[data-${side}="${i}"]`)
+    const inAir = (i) => turns.some((T) => T.i === i && T.shown && !T.landed)
+    const live = (i) => turns.find((T) => T.i === i && !T.landed && !T.dead)
+
+    // Which two pages lie open under whatever is in the air: the nearest leaf on each side that is lying down.
+    const lay = () => {
+      let top = -1, bottom = LAST
+      for (let i = at - 1; i >= 0; i--) if (!inAir(i)) { top = i; break }
+      for (let i = at; i < LAST; i++) if (!inAir(i)) { bottom = i; break }
+      el.querySelectorAll("[data-recto]").forEach((f) => f.classList.toggle("lies", +f.dataset.recto === bottom))
+      el.querySelectorAll("[data-verso]").forEach((f) => f.classList.toggle("lies", +f.dataset.verso === top))
+      el.classList.toggle("shut", top === -1 && bottom === 0)
+      // A bookmark is part of its leaf: at the foot while the leaf is unturned, past the head once it is turned,
+      // and on the sheet (not here) while the leaf is in the air.
+      el.querySelectorAll(".pad-mark").forEach((m) => {
+        const i = +m.dataset.at
+        m.classList.toggle("away", inAir(i)); m.classList.toggle("turned", i < at); m.classList.toggle("open", i === bottom)
+      })
     }
-    el.append(flip)
-    return { flip, fold, strips, forward, card: front.classList.contains("card") }
-  }
-  const drop = () => { clearTimeout(idle.current); ready.current.forEach((c) => c.flip.remove()); ready.current.clear() }
-  // The pages a single turn can bring up are kept drawn, small, under the lower page; the rest are not drawn at all.
-  const near = (t) => {
-    const el = book.current
-    el.querySelectorAll("[data-recto]").forEach((f) => f.classList.toggle("near", [t - 1, t, t + 1].includes(+f.dataset.recto)))
-    el.querySelectorAll("[data-verso]").forEach((f) => f.classList.toggle("near", [t - 2, t - 1, t].includes(+f.dataset.verso)))
-  }
-  const prepare = () => {
-    clearTimeout(idle.current)
-    idle.current = setTimeout(() => {
-      if (busy.current) return
-      const t = at.current
-      near(t)
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
-      const wanted = [t, t - 1].filter((i) => i >= 0 && i < LAST)
-      ready.current.forEach((c, i) => { if (!wanted.includes(i)) { c.flip.remove(); ready.current.delete(i) } })
-      // One at a time, so cutting never holds a finger up.
-      const next = wanted.find((i) => !ready.current.has(i))
-      if (next === undefined) return
-      ready.current.set(next, cut(next, next === t))
-      prepare()
-    }, 220)
-  }
-
-  const SAMPLES = 36
-  const turnLeaf = (i, forward, dur, quick, delay) => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return null
-    let made = ready.current.get(i)
-    ready.current.delete(i)
-    if (made && made.forward !== forward) { made.flip.remove(); made = null }
-    made ||= cut(i, forward)
-    const { flip, fold, strips } = made, lag = made.card ? 0.05 : quick ? 0.26 : 0.3
-    const timing = { duration: dur, delay, fill: "both", easing: "linear" }
-    const turns = strips.map(() => []), fronts = strips.map(() => []), backs = strips.map(() => []), faces = strips.map(() => []), folds = []
-    let over = 0.5
-    for (let j = 0; j <= SAMPLES; j++) {
-      const p = j / SAMPLES
-      let before = 0
-      for (let k = 0; k < STRIPS; k++) {
-        const a = (angle(k / STRIPS, p, lag, forward) + angle((k + 1) / STRIPS, p, lag, forward)) / 2
-        turns[k].push({ transform: `rotateX(${(a - before).toFixed(3)}deg)` })
-        fronts[k].push({ opacity: dark(a, false) }); backs[k].push({ opacity: dark(a, true) }); faces[k].push(a < 90)
-        before = a
-      }
-      if (j && (before > 90) !== (forward ? false : true) && over === 0.5) over = p
-      folds.push({ opacity: (Math.sin(Math.PI * p) * 0.8).toFixed(3) })
+    // The pages a turn can bring up are kept drawn under the lower page, so landing only moves them.
+    const near = () => {
+      el.querySelectorAll("[data-recto]").forEach((f) => f.classList.toggle("near", Math.abs(+f.dataset.recto - at) <= 1))
+      el.querySelectorAll("[data-verso]").forEach((f) => f.classList.toggle("near", [at - 2, at - 1, at].includes(+f.dataset.verso)))
     }
-    const anims = []
-    strips.forEach(({ st, shades, sides }, k) => {
-      anims.push(st.animate(turns[k], timing), shades[0].animate(fronts[k], timing), shades[1].animate(backs[k], timing))
-      // The side that faces the eye changes at once as the strip passes upright, where it is seen edge on.
-      anims.push(sides[0].animate(faces[k].map((f) => ({ opacity: f ? 1 : 0, easing: "steps(1, jump-end)" })), timing), sides[1].animate(faces[k].map((f) => ({ opacity: f ? 0 : 1, easing: "steps(1, jump-end)" })), timing))
-    })
-    anims.push(fold.animate(folds, timing))
-    // In a riffle the leaves lie in their piles: on the lower pile the earlier leaf is on top, on the upper the later.
-    flip.style.zIndex = forward ? 40 - i : 40 + i
-    const swap = setTimeout(() => { flip.style.zIndex = forward ? 40 + i : 40 - i }, delay + dur * over)
-    return { flip, dur, delay, done: anims[0].finished.catch(() => {}).then(() => clearTimeout(swap)) }
-  }
-
-  // Open the book with `to` leaves turned. Several leaves riffle as on the desk: each sets off a moment after the
-  // one before and they are in the air together, not one waiting for the other.
-  const go = async (to) => {
-    to = clamp(to, 0, LAST)
-    if (busy.current) { want.current = to; return }
-    busy.current = true
-    clearTimeout(idle.current)
-    while (to !== at.current) {
-      const t = at.current, forward = to > t, el = book.current
-      const leaves = forward ? Array.from({ length: to - t }, (_, k) => t + k) : Array.from({ length: t - to }, (_, k) => t - 1 - k)
-      const quick = leaves.length > 1
-      if (forward && t === 0) el.classList.remove("shut")
-      // Under the leaves in the air: the page they leave behind and the page they are going to cover.
-      lay(Math.min(t, to) - 1, Math.max(t, to))
-      const flips = leaves.map((i, k) => turnLeaf(i, forward, LEAVES[i].card ? 1450 : quick ? 820 : 1150, quick, k * 150)).filter(Boolean)
-      // The shadow the leaves throw: first on the page they leave, then on the one they come down on.
-      const total = Math.max(0, ...flips.map((f) => f.dur + f.delay)), below = [], above = []
-      for (let j = 0; flips.length && j <= 48; j++) {
-        const leans = flips.map((f) => { const p = unit(((j / 48) * total - f.delay) / f.dur); return forward ? p : 1 - p })
-        below.push({ opacity: Math.max(...leans.map((l) => Math.sin(Math.PI * unit(l * 1.7)) * 0.7)).toFixed(3) })
-        above.push({ opacity: Math.max(...leans.map((l) => Math.sin(Math.PI * unit((l - 0.42) * 1.7)) * 0.7)).toFixed(3) })
-      }
-      const casts = flips.length ? [el.querySelector(".cast.below").animate(below, { duration: total, fill: "both" }), el.querySelector(".cast.above").animate(above, { duration: total, fill: "both" })] : []
-      await Promise.all(flips.map((f) => f.done))
-      settle(to)
-      // The page that now lies there is already drawn under the leaf: the leaf is taken away a frame later, so there
-      // is never a moment with neither.
-      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))
-      flips.forEach((f) => f.flip.remove())
-      casts.forEach((c) => c.cancel())
-      if (want.current !== null) { to = want.current; want.current = null }
+    const say = () => {
+      el.querySelectorAll(".pad-mark").forEach((m) => { if (+m.dataset.at === at) m.firstChild.setAttribute("aria-current", "true"); else m.firstChild.removeAttribute("aria-current") })
+      document.title = at === 0 || !NAMES[at] ? profile.name : `${NAMES[at]} · ${profile.name}`
+      if (PATHS[at] !== path.current) { path.current = PATHS[at]; nav.current(PATHS[at]) }
+      near()
     }
-    busy.current = false
-    prepare()
-  }
-  const goRef = useRef(go)
-  goRef.current = go
 
-  // The size: everything is drawn at the desk book's size and scaled to fit the screen, bookmarks included.
-  useLayoutEffect(() => {
-    const el = book.current, box = el.parentElement
-    // The whole open book is always on the screen, so its height sets the scale; the pages are then made as wide as
-    // the screen (never narrower than the desk book's), so the screen is the book and not the desk.
-    const pad = el.closest(".pad")
+    // A photograph is kept until its page changes, and the sheets of the two leaves a finger can take next are
+    // made ahead of time and wait, so taking a leaf costs nothing at the moment it is taken.
+    const shots = new Map(), pool = new Map()
+    const photo = (side, i) => {
+      const key = side + i
+      if (!shots.has(key)) { const taking = shoot(face(side, i), sharp(), el.querySelector(`.pad-mark[data-at="${i}"]`)); shots.set(key, taking); taking.catch(() => shots.delete(key)) }
+      return shots.get(key)
+    }
+    const empty = () => { pool.forEach((sh) => sh.dispose()); pool.clear() }
+    // Photographs are as sharp as the screen shows the page, no sharper.
+    const sharp = () => Math.min(2, Math.max(1, Math.ceil((parseFloat(el.style.getPropertyValue("--s")) || 0.6) * devicePixelRatio * 4) / 4))
+    const fail = () => {
+      if (gone || !gl) return
+      turns.forEach((T) => { T.dead = true; T.sheet?.dispose() }); turns = []
+      empty(); gl.dispose(); gl = null
+      lay(); setPlain(true)
+    }
+
+    // Every leaf is photographed while the book lies still, nearest first, one at a time, giving way to a turn.
+    const idle = () => new Promise((done) => "requestIdleCallback" in window ? requestIdleCallback(done, { timeout: 500 }) : setTimeout(done, 80))
+    const warm = async () => {
+      const mine = ++round
+      if (!gl) return
+      const order = LEAVES.map((_, i) => i).sort((a, b) => Math.abs(a + 0.5 - at) - Math.abs(b + 0.5 - at))
+      for (const i of order) for (const side of ["recto", "verso"]) {
+        await idle()
+        if (mine !== round || turns.length || gone) return
+        await photo(side, i).catch(() => {})
+      }
+      // The leaf ahead and the leaf behind wait as sheets.
+      const wanted = [at, at - 1].filter((i) => i >= 0 && i < LAST)
+      pool.forEach((sh, i) => { if (!wanted.includes(i)) { sh.dispose(); pool.delete(i) } })
+      for (const i of wanted) {
+        if (pool.has(i) || live(i)) continue
+        await idle()
+        const pair = await Promise.all([photo("recto", i), photo("verso", i)]).catch(() => null)
+        if (mine !== round || turns.length || gone || !gl || !pair) return
+        const sh = gl.sheet(pair[0], pair[1], { card: !!LEAVES[i].card })
+        sh.on = false
+        pool.set(i, sh)
+      }
+    }
+
+    const kick = () => { if (!raf) raf = requestAnimationFrame(frame) }
+    const begin = (i, forward) => {
+      const T = { i, forward, e: forward ? 0 : 1, mode: "wait", sheet: null, shown: false, landed: 0, dead: false, hand: 0.5 + (Math.random() - 0.5) * 0.5, handTo: null, speed: 0 }
+      turns.push(T)
+      round++
+      const take = (sh) => {
+        T.sheet = sh
+        sh.on = false; sh.forward = forward; sh.e = T.e; sh.hand = T.handTo ?? T.hand
+        if (T.mode !== "drag" && T.start == null) T.start = performance.now() + (T.delay || 0)
+        kick()
+      }
+      if (pool.has(i)) { const sh = pool.get(i); pool.delete(i); take(sh); return T }
+      waiting++
+      Promise.all([photo("recto", i), photo("verso", i)]).then(([front, back]) => {
+        waiting--
+        if (T.dead || !gl) return
+        take(gl.sheet(front, back, { card: !!LEAVES[i].card }))
+      }).catch(() => { waiting--; fail() })
+      return T
+    }
+    // A leaf that was taken and never moved is put back as it was.
+    const drop = (T) => {
+      T.dead = true
+      if (T.sheet) { if (T.shown || pool.has(T.i)) T.sheet.dispose(); else { T.sheet.on = false; pool.set(T.i, T.sheet) } }
+      turns = turns.filter((x) => x !== T)
+      kick()
+    }
+    // Send a leaf on its way by itself: to lie turned (1) or unturned (0).
+    const send = (i, forward, delay, dur) => {
+      const T = live(i) || begin(i, forward)
+      Object.assign(T, { mode: "auto", from: T.e, to: forward ? 1 : 0, delay, launch: null })
+      T.dur = dur * Math.max(0.3, Math.abs(T.to - T.from))
+      T.start = T.sheet ? performance.now() + delay : null
+      return T
+    }
+
+    function frame(now) {
+      raf = 0
+      const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60
+      last = now
+      let changed = false
+      for (const T of turns) {
+        if (!T.sheet) continue
+        if (T.landed) { if (++T.landed > 3) { T.sheet.dispose(); T.dead = true } continue }
+        if (T.mode === "drag") {
+          // Until the finger has moved it, a taken leaf is still the page lying there.
+          if (!T.shown && Math.abs(T.target - T.base) < 0.003) continue
+          // The leaf comes after the finger with a little weight, which is also what hides a finger's tremble.
+          const d = (T.target - T.e) * (1 - Math.pow(0.01, dt / 0.42))
+          T.e += d; T.speed += (d / dt - T.speed) * 0.5
+          T.sheet.hand += (T.handTo - T.sheet.hand) * (1 - Math.pow(0.01, dt / 0.5))
+        } else if (T.start != null) {
+          const g = unit((now - T.start) / T.dur)
+          T.e = unit(T.from + (T.to - T.from) * (T.launch == null ? smooth(g) : fall(g, T.launch)))
+          if (g >= 1) { T.e = T.to; T.landed = 1; changed = true }
+        } else continue
+        T.sheet.e = T.e
+        T.sheet.on = true
+        // In the piles the leaves lie in order: on the lower pile the earlier leaf is on top, on the upper the later.
+        T.sheet.z = 1 + (1 - T.e) * (LAST - T.i) * 0.7 + T.e * (T.i + 1) * 0.7
+        if (!T.shown) { T.shown = true; changed = true }
+      }
+      turns = turns.filter((T) => !T.dead)
+      if (!gl) return
+      gl.draw()
+      // The page under a leaf is changed in the same frame as the leaf is drawn, so there is never neither.
+      if (changed) lay()
+      const moving = turns.some((T) => T.sheet && (T.landed || T.mode !== "drag" || T.shown && Math.abs(T.target - T.e) > 0.0004))
+      if (moving) kick(); else { last = 0; if (!turns.length && !waiting) warm() }
+    }
+
+    // Open the book with `to` leaves turned. Several riffle: each sets off a moment after the one before.
+    const go = (to, time) => {
+      to = Math.max(0, Math.min(LAST, to))
+      if (to === at) return
+      if (!gl) { at = to; lay(); say(); return }
+      const many = Math.abs(to - at) > 1
+      const dur = (i) => time || (LEAVES[i].card ? 1450 : many ? 820 : 1150)
+      if (to > at) for (let i = at, k = 0; i < to; i++, k++) send(i, true, k * 150, dur(i))
+      else for (let i = at - 1, k = 0; i >= to; i--, k++) send(i, false, k * 150, dur(i))
+      at = to
+      say(); kick()
+    }
+
     const fit = () => {
-      const w = pad.clientWidth, h = pad.clientHeight, k = Math.min((w - 8) / 480, (h - 8) / 1250), pw = Math.max(480, Math.min(780, (w - 8) / k))
+      const w = host.clientWidth, h = host.clientHeight, k = Math.min((w - 8) / 480, (h - 8) / 1300), pw = Math.max(480, Math.min(780, (w - 8) / k))
       el.style.setProperty("--s", k.toFixed(4)); el.style.setProperty("--pw", `${pw.toFixed(1)}px`)
-      el.style.setProperty("--y", `${Math.max(4, (h - 1250 * k) / 2).toFixed(1)}px`)
+      // Room for a bookmark past the head and past the foot.
+      el.style.setProperty("--y", `${(Math.max(4, (h - 1300 * k) / 2) + 50 * k).toFixed(1)}px`)
     }
     fit()
-    const ro = new ResizeObserver(fit)
-    ro.observe(pad)
-    const start = PATHS.indexOf(path.current)
-    settle(start > 0 ? start : 0)
-    near(at.current)
-    prepare()
-    const changed = () => { if (!busy.current) { drop(); prepare() } }
-    el.addEventListener("pagechange", changed)
-    if (import.meta.env.DEV) window.__pad = { go: (n) => goRef.current(n), at: () => at.current }
-    return () => { ro.disconnect(); el.removeEventListener("pagechange", changed); drop() }
+    let sized = 0
+    const ro = new ResizeObserver(() => { fit(); clearTimeout(sized); sized = setTimeout(() => { shots.clear(); empty(); if (!turns.length) warm() }, 300) })
+    ro.observe(host)
+    // The address names the opening the book starts at.
+    at = Math.max(0, PATHS.indexOf(path.current))
+    lay(); say(); warm()
+    api.current = { go, at: () => at }
+    // The sheet (and three.js with it) is fetched apart from the page, so the book is there to read first.
+    if (!still) import("../book/sheet").then((m) => { if (gone) return; gl = m.createSheets(el, host); warm() }).catch(() => { if (!gone) setPlain(true) })
+    // A page that changed is photographed again, and so are they all when the book changes size.
+    const changedPage = (e) => {
+      const f = e.target.closest?.(".face")
+      if (f) shots.delete(f.dataset.recto !== undefined ? "recto" + f.dataset.recto : "verso" + f.dataset.verso); else shots.clear()
+      empty()
+      if (!turns.length) warm()
+    }
+    el.addEventListener("pagechange", changedPage)
+
+    // The hand. A leaf is taken the moment a finger lands on its page (the lower page: the leaf ahead; the upper:
+    // the one behind) and goes with the finger from there. Lifted without moving, it turns by itself; held still,
+    // the pages keep coming; a stroke across turns one.
+    let press = null, swallow = 0, hold = null
+    const stopHold = () => { if (hold) { clearTimeout(hold.timer); hold = null } }
+    const again = () => {
+      if (!hold) return
+      if (press?.T) { if (press.T.shown) return stopHold(); drop(press.T); press.T = null }
+      const next = at + (hold.forward ? 1 : -1)
+      if (next < 0 || next > LAST) return stopHold()
+      const time = mix(1150, 680, hold.count / 6)
+      go(next, LEAVES[hold.forward ? at : at - 1].card ? 1450 : time)
+      hold.fired = true
+      hold.timer = setTimeout(again, time * mix(0.26, 0.15, hold.count / 6))
+      hold.count++
+    }
+    const across = (e, box) => unit((e.clientX - box.left) / box.width)
+    const take = (e, forward) => {
+      const i = forward ? at : at - 1
+      if (!gl || i < 0 || i >= LAST) return false
+      const T = live(i) || begin(i, forward)
+      Object.assign(T, { mode: "drag", intent: forward, base: T.e, target: T.e, y0: e.clientY, speed: 0, handTo: across(e, el.getBoundingClientRect()) })
+      if (T.sheet && !T.shown) T.sheet.hand = T.handTo
+      press.T = T
+      try { el.setPointerCapture(e.pointerId) } catch { /* the finger has already gone */ }
+      kick()
+      return true
+    }
+    const down = (e) => {
+      if (!e.isPrimary || e.button) return
+      const page = e.target.closest(".face"), free = page && !e.target.closest(USED)
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, T: null, drag: !e.target.closest(".worldbox, .pad-mark"), free, forward: page ? page.dataset.recto !== undefined : true }
+      stopHold()
+      if (!free) return
+      hold = { forward: press.forward, count: 0, fired: false, timer: setTimeout(again, 260) }
+      take(e, press.forward)
+    }
+    const move = (e) => {
+      if (!press || e.pointerId !== press.id) return
+      const dx = e.clientX - press.x, dy = e.clientY - press.y, box = el.getBoundingClientRect()
+      if (Math.hypot(dx, dy) > (hold?.fired ? 40 : 8)) stopHold()
+      if (hold?.fired) return
+      const T = press.T
+      if (T) {
+        const span = box.height * 0.5 * 1.15
+        // A stroke across is not lifting the leaf.
+        if (!T.shown && Math.abs(dx) > Math.abs(dy) * 1.3) return
+        T.target = unit(T.base - (e.clientY - T.y0) / span)
+        T.handTo = across(e, box)
+        // Drawn the other way, the stroke means the other leaf: up takes the next by its foot, down brings the
+        // last one back.
+        const other = T.intent ? e.clientY - T.y0 > 22 : T.y0 - e.clientY > 22
+        if (other && !T.shown && T.target === T.base && Math.abs(dy) > Math.abs(dx)) { drop(T); press.T = null; take(e, !T.intent) }
+        kick()
+        return
+      }
+      // On something that is used in place, the leaf is taken only once the finger is plainly drawing a stroke.
+      if (!press.drag || !gl || Math.abs(dy) < 8 || Math.abs(dy) < Math.abs(dx) * 1.1) return
+      take(e, dy < 0)
+    }
+    const up = (e) => {
+      if (!press || e.pointerId !== press.id) return
+      const p = press, held = hold?.fired
+      press = null
+      if (held) swallow = e.timeStamp
+      stopHold()
+      const dx = e.clientX - p.x, dy = e.clientY - p.y, cancelled = e.type === "pointercancel"
+      const wide = Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 1.3
+      const T = p.T
+      if (!T) {
+        // A stroke across turns a page by itself: to the left for what comes next, to the right to go back. Where
+        // no sheet can be drawn, a stroke up or down does the same.
+        if (!p.drag || cancelled || held) return
+        if (wide) { swallow = e.timeStamp; go(at + (dx < 0 ? 1 : -1)) }
+        else if (!gl && Math.abs(dy) > 40) { swallow = e.timeStamp; go(at + (dy < 0 ? 1 : -1)) }
+        return
+      }
+      if (!T.shown) {
+        // It never moved. A finger that only touched the page turns it; one that drew across turns that way.
+        drop(T)
+        if (cancelled) return
+        if (wide) { swallow = e.timeStamp; go(at + (dx < 0 ? 1 : -1)) }
+        else if (p.free && Math.hypot(dx, dy) < 8) { swallow = e.timeStamp; go(at + (p.forward ? 1 : -1)) }
+        return
+      }
+      swallow = e.timeStamp
+      const toward = T.intent ? 1 : -1
+      const done = T.intent ? T.target - T.base : T.base - T.target
+      // Barely lifted and drawn across, it was a stroke across after all.
+      const swept = !cancelled && wide && done < 0.1
+      if (swept && (dx < 0) !== T.intent) setTimeout(() => go(at + (dx < 0 ? 1 : -1)), 0)
+      const keep = !cancelled && (swept ? (dx < 0) === T.intent : done >= 0.1 || (T.speed * toward > 0.8 && done > 0.02))
+      const to = keep === T.intent ? 1 : 0
+      const far = Math.max(Math.abs(to - T.e), 0.001), dur = Math.max(0.3, 1.15 * Math.sqrt(far) * (0.95 + Math.random() * 0.13))
+      Object.assign(T, { mode: "fall", from: T.e, to, start: performance.now(), delay: 0, dur: dur * 1000, launch: Math.max(0, Math.min(2, (T.speed * Math.sign(to - T.e) * dur) / far)) })
+      const was = at
+      at = to === 1 ? Math.max(at, T.i + 1) : Math.min(at, T.i)
+      if (at !== was) say()
+      kick()
+    }
+    const click = (e) => {
+      if (e.timeStamp - swallow < 400) { e.preventDefault(); e.stopPropagation(); return }
+      const mark = e.target.closest(".pad-mark")
+      if (mark) return go(+mark.dataset.at)
+      const page = e.target.closest(".face")
+      if (!page || e.target.closest(USED)) return
+      go(at + (page.dataset.recto !== undefined ? 1 : -1))
+    }
+    const key = (e) => {
+      if (e.target.closest("input, textarea")) return
+      if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(at + 1) }
+      if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(at - 1) }
+    }
+    const menu = (e) => { if (e.target.closest(".face") && !e.target.closest("a")) e.preventDefault() }
+    // A stroke that starts on a link or a picture is a stroke, not the browser carrying the link away.
+    const carry = (e) => e.preventDefault()
+    el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up)
+    el.addEventListener("click", click, true); el.addEventListener("contextmenu", menu); el.addEventListener("dragstart", carry); addEventListener("keydown", key)
+    if (import.meta.env.DEV) window.__pad = { go, at: () => at, turns: () => turns.map((T) => ({ i: T.i, e: +T.e.toFixed(3), mode: T.mode, shown: T.shown, landed: T.landed })) }
+
+    return () => {
+      gone = true
+      cancelAnimationFrame(raf); stopHold(); ro.disconnect(); clearTimeout(sized); empty()
+      el.removeEventListener("pagechange", changedPage)
+      el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up)
+      el.removeEventListener("click", click, true); el.removeEventListener("contextmenu", menu); el.removeEventListener("dragstart", carry); removeEventListener("keydown", key)
+      gl?.dispose()
+    }
   }, [])
 
   // The address changed some other way (back, forward, a slip inside the cover): open the book there.
   useEffect(() => {
     const t = PATHS.indexOf(pathname)
-    if (t >= 0 && PATHS[at.current] !== pathname) goRef.current(t)
+    if (t >= 0 && api.current && PATHS[api.current.at()] !== pathname) api.current.go(t)
   }, [pathname])
 
-  // A finger: up for what comes next, down to go back. Not on the map, which is moved about with a finger itself.
-  useEffect(() => {
-    const el = book.current
-    let stroke = null, swiped = 0, hold = null
-    const USED = "a, button, input, textarea, select, label, [data-still], .worldbox"
-    // A finger held down on a page keeps the pages coming, a little faster as they go, until it lifts or moves off.
-    const letGo = (e) => { if (hold) { if (hold.fired && e) swiped = e.timeStamp; clearTimeout(hold.timer); hold = null } }
-    const keepOn = () => {
-      if (!hold) return
-      hold.fired = true
-      hold.to = clamp(hold.to + (hold.back ? -1 : 1), 0, LAST)
-      goRef.current(hold.to)
-      hold.timer = setTimeout(keepOn, Math.max(170, 330 - hold.n++ * 28))
-    }
-    const drift = (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > (hold.fired ? 40 : 8)) letGo(e) }
-    const down = (e) => {
-      stroke = e.isPrimary && !e.target.closest(".worldbox") ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null
-      letGo()
-      const page = e.isPrimary && !e.button && e.target.closest(".face")
-      if (page && !e.target.closest(USED)) hold = { back: page.dataset.verso !== undefined && !page.classList.contains("back"), n: 0, to: at.current, x: e.clientX, y: e.clientY, fired: false, timer: setTimeout(keepOn, 260) }
-    }
-    const up = (e) => {
-      const s = stroke
-      stroke = null
-      const kept = hold?.fired
-      letGo(e)
-      if (kept) return
-      if (!s || e.pointerId !== s.id || e.type === "pointercancel") return
-      const dx = e.clientX - s.x, dy = e.clientY - s.y
-      // Up or to the left for what comes next, down or to the right to go back.
-      const tall = Math.abs(dy) >= 40 && Math.abs(dy) >= Math.abs(dx) * 1.3, wide = Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 1.3
-      if ((!tall && !wide) || e.timeStamp - s.t > 900) return
-      swiped = e.timeStamp
-      goRef.current(at.current + ((tall ? dy : dx) < 0 ? 1 : -1))
-    }
-    const click = (e) => {
-      if (e.timeStamp - swiped < 400) { e.preventDefault(); e.stopPropagation(); return }
-      const mark = e.target.closest(".pad-tabs .tab")
-      if (mark) return goRef.current(+mark.dataset.at)
-      // A tap on a page turns it: the lower page for what comes next, the upper to go back. Not on anything that
-      // is used in place (a link, a button, the map).
-      const page = e.target.closest(".face")
-      if (!page || e.target.closest(USED)) return
-      goRef.current(at.current + (page.dataset.verso !== undefined && !page.classList.contains("back") ? -1 : 1))
-    }
-    // A stroke that starts on a link or a picture is a stroke, not the browser carrying the link away.
-    const carry = (e) => e.preventDefault()
-    // A finger held on a page is turning pages, not asking for the browser's menu.
-    const menu = (e) => { if (e.target.closest(".face") && !e.target.closest("a")) e.preventDefault() }
-    const key = (e) => {
-      if (e.target.closest("input, textarea")) return
-      if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); goRef.current(at.current + 1) }
-      if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); goRef.current(at.current - 1) }
-    }
-    el.addEventListener("pointerdown", down); el.addEventListener("pointermove", drift); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up)
-    el.addEventListener("click", click, true); el.addEventListener("contextmenu", menu); el.addEventListener("dragstart", carry); addEventListener("keydown", key)
-    return () => { letGo(); el.removeEventListener("contextmenu", menu); el.removeEventListener("dragstart", carry); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", drift); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("click", click, true); removeEventListener("keydown", key) }
-  }, [])
-
   return (
-    <main className="pad">
+    <main className="pad" ref={pad}>
       <div className="pad-fit">
         <div className="pad-book shut" ref={book}>
           <Pages />
-          <div className="cast above"></div>
-          <div className="cast below"></div>
           <Marks />
         </div>
       </div>
+      {plain && <p className="pad-note">This browser cannot draw the turning sheet, so pages change without turning.</p>}
     </main>
   )
 }
