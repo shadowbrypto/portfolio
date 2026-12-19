@@ -97,5 +97,19 @@
       50.09
     ],
     "photo": "img-2677.jpg"
+  },
+  {
+    "name": "Kello Siko",
+    "roaster": "The Miners",
+    "origin": "Ethiopia",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 5,
+    "place": "Prague",
+    "at": [
+      14.42,
+      50.09
+    ],
+    "photo": "img-2676.jpg"
   }
 ]
