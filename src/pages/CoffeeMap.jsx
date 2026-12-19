@@ -104,7 +104,7 @@ export default function CoffeeMap() {
         const i = what.coffee ?? TOWNS[what.town].coffees[0], c = coffees[i]
         $(".name").textContent = c.name
         $(".by").textContent = c.roaster || ""
-        to.classList.toggle("branded", !!c.roaster)
+        $(".by").parentElement.hidden = !c.roaster
         $(".sub").textContent = `${i + 1} of ${coffees.length}`
         const pack = $(".pack"), img = pack.querySelector("img")
         pack.classList.toggle("bare", !c.photo)
@@ -259,14 +259,13 @@ export function CoffeeNote() {
         <button type="button" className="next" aria-label="The next coffee"><ArrowRight weight="fill" size={16} aria-hidden="true" /></button>
       </p>
       <p className="name"></p>
-      {/* The roastery: the brand on the bag, under the coffee's name. */}
-      <p className="by ef"></p>
       <div className="one">
         <div className="pack">
           <span className="pcard"><img alt="" draggable="false" /><span className="stand"><b></b><i></i></span></span>
           <span className="tape" aria-hidden="true"></span>
         </div>
         <div className="facts">
+          <p><span className="k ef">Roastery</span><span className="by"></span></p>
           <p><span className="k ef">From</span><span className="from"></span></p>
           <p><span className="k ef">Roast</span><span className="roast"><i data-roast="light">light</i><i data-roast="medium">medium</i><i data-roast="dark">dark</i></span></p>
           <p><span className="k ef">Made as</span><span className="brew"></span></p>

@@ -532,8 +532,3 @@
 .coffee-note.none { height: auto; }
 .coffee-note.none .pager, .coffee-note.none .one { display: none; }
 .coffee-note.none .name { color: var(--black-light); font-weight: var(--nib-m); }
-/* The roastery, under the coffee's name: small, in the black pen. The note below moves up a little to make room. */
-.coffee-note .by { font-size: 21px; line-height: 22px; margin-top: -6px; color: var(--black); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.coffee-note .by:empty { display: none; }
-.coffee-note.branded .one { margin-top: 20px; height: 264px; }
-.coffee-note.branded .pack { height: 264px; }

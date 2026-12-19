@@ -112,7 +112,7 @@ const TABS = [
         fields: [
           { key: "photo", label: "Picture of the bag", type: "picture", edge: 1000, small: 240, hint: "Upright works best." },
           { key: "name", label: "What the coffee is called", type: "text", need: true },
-          { key: "roaster", label: "Roastery (the brand on the bag)", type: "text" },
+          { key: "roaster", label: "Roastery", hint: "The brand on the bag.", type: "text" },
           { key: "origin", label: "Where it grew, and how it was processed", type: "text", need: true },
           { key: "roast", label: "Roast", type: "choice", of: ["light", "medium", "dark"], half: true },
           { key: "brew", label: "Made as", type: "text", half: true },

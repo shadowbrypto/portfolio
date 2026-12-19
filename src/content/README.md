@@ -61,5 +61,5 @@ three words beside its small print) and `featured: true` on the one that is on t
 
 A list. `name`, `origin`, `roast` (`"light"`, `"medium"` or `"dark"`), `brew`, `rating` (1 to 5 beans), `place`
 (the town it was bought in), `at` (`[longitude, latitude]` of that town; coffees with the same `at` share one dot on
-the map), and optionally `roaster` (the roastery, the brand on the bag: shown under the name), `note` (your one line), `when` (for your own record, not shown) and `photo` (the bag, in
+the map), and optionally `roaster` (the roastery, the brand on the bag: shown as "Roastery", above "From"), `note` (your one line), `when` (for your own record, not shown) and `photo` (the bag, in
 `public/coffee/`).
