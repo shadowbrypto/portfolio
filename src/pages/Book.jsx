@@ -9,6 +9,7 @@ import { loops } from "../book/nib"
 import { coffees, jobs, linkHref, photoUrl, photos, portraitUrl, profile, projects, shotUrl } from "../content"
 import CoffeeMap, { CoffeeNote } from "./CoffeeMap"
 import { PhotoPrint, PhotoSheet } from "./Photos"
+import { Doodle } from "./Pages"
 
 /*
   The site is a book lying on a desk. Each address is a spread: the cover, then one per bookmark.
@@ -236,7 +237,7 @@ const Leaves = memo(function Leaves() {
           <p className="foot ef">1</p>
         </div>
         <div className="face verso paper">
-          <h2>Work</h2>
+          <h2>{Doodle.work}Work</h2>
           <ol className="line">{jobs.slice(0, 4).map((job) => <Job key={job.from + job.at} job={job} />)}</ol>
           <p className="foot ef">2</p>
         </div>
@@ -250,7 +251,7 @@ const Leaves = memo(function Leaves() {
           <p className="foot ef">3</p>
         </div>
         <div className="face verso paper">
-          <h2>Photos</h2>
+          <h2>{Doodle.photos}Photos</h2>
           <PhotoPrint />
           <p className="foot ef">4</p>
         </div>
@@ -263,7 +264,7 @@ const Leaves = memo(function Leaves() {
           <p className="foot ef">5</p>
         </div>
         <div className="face verso paper">
-          <h2>Coffee</h2>
+          <h2>{Doodle.coffee}Coffee</h2>
           <p className="ef note one">I collect coffee beans like stamps, wherever I go.</p>
           <CoffeeMap />
           <p className="foot ef">6</p>

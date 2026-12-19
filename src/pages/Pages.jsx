@@ -1,4 +1,4 @@
-import { ArrowUpRight, Coffee, EnvelopeSimple, GithubLogo, Globe, InstagramLogo, LinkedinLogo, MapPin, XLogo } from "@phosphor-icons/react"
+import { ArrowUpRight, Camera, Code, Coffee, CoffeeBean, EnvelopeSimple, GithubLogo, Globe, InstagramLogo, LinkedinLogo, MapPin, XLogo } from "@phosphor-icons/react"
 import { jobs, linkHref, portraitUrl, profile, projects, shotUrl } from "../content"
 import CoffeeMap, { CoffeeNote } from "./CoffeeMap"
 import { PhotoPrint, PhotoSheet } from "./Photos"
@@ -11,6 +11,15 @@ import { PhotoPrint, PhotoSheet } from "./Photos"
 // The sign each link is shown with, picked by a word in its label (Phosphor, fill).
 const WAYS = [["mail", EnvelopeSimple], ["github", GithubLogo], ["linkedin", LinkedinLogo], ["instagram", InstagramLogo], ["twitter", XLogo], ["x.com", XLogo]]
 const today = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date())
+
+// A small drawing before a section's heading, as one is doodled in a margin, in the blue pen and a little off
+// level. All Phosphor: code brackets in the regular line for Work, a camera in duotone (a wash of ink) for Photos,
+// and for Coffee three beans in duotone, stacked: two lying and one on top.
+export const Doodle = {
+  work: <span className="doodle" aria-hidden="true"><Code weight="regular" size={40} /></span>,
+  photos: <span className="doodle" aria-hidden="true"><Camera weight="duotone" size={40} /></span>,
+  coffee: <span className="doodle beans" aria-hidden="true"><CoffeeBean weight="duotone" size={26} /><CoffeeBean weight="duotone" size={26} /><CoffeeBean weight="duotone" size={26} /></span>,
+}
 
 // The label of a school exercise book: its words printed, the rest filled in by hand.
 export function CoverPage({ hint = "open it" }) {
@@ -78,7 +87,7 @@ function Job({ job }) {
 export function JobsPage() {
   return (
     <>
-      <h2>Work</h2>
+      <h2>{Doodle.work}Work</h2>
       <ol className="line">{jobs.slice(0, 4).map((job) => <Job key={job.from + job.at} job={job} />)}</ol>
     </>
   )
@@ -116,7 +125,7 @@ export function SidePage() {
 export function PhotoPage() {
   return (
     <>
-      <h2>Photos</h2>
+      <h2>{Doodle.photos}Photos</h2>
       <PhotoPrint />
     </>
   )
@@ -126,7 +135,7 @@ export const PrintsPage = PhotoSheet
 export function CoffeePage() {
   return (
     <>
-      <h2>Coffee</h2>
+      <h2>{Doodle.coffee}Coffee</h2>
       <p className="ef note one">I collect coffee beans like stamps, wherever I go.</p>
       <CoffeeMap />
     </>

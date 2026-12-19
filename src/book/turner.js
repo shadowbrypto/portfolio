@@ -120,11 +120,11 @@ export function createTurner(book, angle) {
   const light = new DirectionalLight(0xffffff, 1)
   light.castShadow = true
   light.shadow.mapSize.set(1024, 1024)
-  light.shadow.radius = 16
+  light.shadow.radius = 8
   light.shadow.bias = -0.0006
   scene.add(light, light.target)
   // Two sheets of nothing that only show the shadow falling on them: one over each pile of pages.
-  const catcher = () => { const m = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ opacity: 0.24, color: 0x281c08 })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m }
+  const catcher = () => { const m = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ opacity: 0.44, color: 0x281c08 })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m }
   const under = { left: catcher(), right: catcher() }
   const fit = book.parentElement
   const sheets = new Set()
@@ -170,13 +170,23 @@ export function createTurner(book, angle) {
         uniforms: { front: { value: tex[0] }, back: { value: tex[1] }, light: { value: LIGHT.map((c) => c / Math.hypot(...LIGHT)) } },
         vertexShader: `varying vec2 vUv; varying vec3 vN;
           void main() { vUv = uv; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `uniform sampler2D front; uniform sampler2D back; uniform vec3 light; varying vec2 vUv; varying vec3 vN;
+        fragmentShader: `          uniform sampler2D front; uniform sampler2D back; uniform vec3 light; varying vec2 vUv; varying vec3 vN;
+          // Whether the sheet (the page and its bookmark) is there at this point of it.
+          float there(vec2 p, bool up) { return (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) ? 0.0 : step(0.5, (up ? texture2D(front, p) : texture2D(back, p)).a); }
+          #define A(p) there(p, up)
           void main() {
-            vec4 c = gl_FrontFacing ? texture2D(front, vUv) : texture2D(back, vec2(1.0 - vUv.x, vUv.y));
+            bool up = gl_FrontFacing;
+            vec2 q = up ? vUv : vec2(1.0 - vUv.x, vUv.y);
+            vec4 c = up ? texture2D(front, q) : texture2D(back, q);
             if (c.a < 0.5) discard;
             vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
             // Flat under the lamp is the page's own colour, so the sheet and the page it becomes are the same.
             float dark = clamp((light.z - dot(n, light)) / light.z, 0.0, 1.0) * 0.46;
+            // A clean edge: the sheet's own outline (the page and its bookmark) is drawn as a fine dark line, so a
+            // page lifted off the one beneath is plainly a separate sheet.
+            vec2 w = vec2(length(vec2(dFdx(q.x), dFdy(q.x))), length(vec2(dFdx(q.y), dFdy(q.y)))) * 1.25;
+            float rim = 1.0 - min(min(A(q + vec2(w.x, 0.0)), A(q - vec2(w.x, 0.0))), min(A(q + vec2(0.0, w.y)), A(q - vec2(0.0, w.y))));
+            dark = 1.0 - (1.0 - dark) * (1.0 - rim * 0.5);
             gl_FragColor = vec4(mix(c.rgb / c.a, vec3(0.141, 0.102, 0.031), dark), 1.0);
           }`,
       })
@@ -196,7 +206,8 @@ export function createTurner(book, angle) {
           for (let j = 0; j <= ROWS; j++) {
             const ly = -TOP + (j / ROWS) * (PH + TOP)
             // The hand has the bottom corner; the top of the sheet comes after it.
-            const late = (1 - Math.max(0, ly) / PH) * me.twist
+            // (Lifted from the left-hand pile it is the other way about: the bottom corner is the one that comes up.)
+            const late = (me.flip ? Math.max(0, ly) / PH : 1 - Math.max(0, ly) / PH) * me.twist
             const lean = me.over ? me.p : 1 - me.p
             const q = Math.min(1, Math.max(0, lean * (1 + me.twist) - late))
             const pr = me.over ? q : 1 - q

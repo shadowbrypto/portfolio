@@ -81,7 +81,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     const flying = new Set(turns.filter((t) => performance.now() >= t.at).map((t) => t.i))
     for (let n = turns.length - 1; n >= 0; n--) {
       const t = turns[n]
-      const p = (now - t.at) / t.time
+      let p = t.peek ? t.p : (now - t.at) / t.time
       if (p < 0) continue
       if (GL && !t.plain && !t.sheet) {
         // The page is photographed onto a sheet; the turn starts when the sheet is ready.
@@ -94,7 +94,19 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
         continue
       }
       // The sheet takes the leaf's place in the same frame the leaf is hidden, so the page beneath never shows for a moment.
-      if (t.fresh) { t.fresh = false; t.leaf.style.visibility = "hidden" }
+      // A page that is only lifted stays where it is, under its own sheet: it is still the page under the pointer.
+      // Only its bookmark is put away, which would otherwise be seen twice.
+      if (t.fresh) { t.fresh = false; if (t.peek) t.leaf.classList.add("peeking"); else t.leaf.style.visibility = "hidden" }
+      if (t.peek) {
+        // Lifted a little where it can be turned, and let down again: it comes up and goes down softly.
+        if (!t.sheet) { turns.splice(n, 1); continue }
+        t.sheet.flip = !t.over
+        const dt = Math.min(50, now - (t.seen || now))
+        t.seen = now
+        t.p += (t.want - t.p) * (1 - Math.pow(0.01, dt / 420))
+        if (!t.want && t.p < 0.002) { t.leaf.classList.remove("peeking"); t.sheet.dispose(); turns.splice(n, 1); continue }
+        p = t.p
+      }
       if (!t.root && !t.sheet) {
         for (const face of t.leaf.querySelectorAll(".face.seen")) face.classList.add("done")
         Object.assign(t, chain(t.leaf))
@@ -150,7 +162,9 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     }
     GL?.draw()
     falls.left.style.opacity = shadow.left.toFixed(3); falls.right.style.opacity = shadow.right.toFixed(3)
-    if (turns.length) raf = requestAnimationFrame(frame)
+    // A page held lifted is drawn once and waits; nothing is drawn again until it moves.
+    const resting = turns.length && turns.every((t) => t.peek && t.sheet && !t.fresh && Math.abs(t.want - t.p) < 0.0015)
+    if (turns.length) { if (!resting) raf = requestAnimationFrame(frame) }
     // Nothing is written until the page has landed: the pen starts on a page that lies still.
     else {
       // Bookmarks stay down until the pointer next moves: a bookmark that happens to lie under it must not jump up
@@ -181,6 +195,15 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     const time = cover ? 1450 : quick ? 820 : 1150
     // A shadow only falls where there is a page for it to fall on.
     const under = { right: false, left: false }
+    // A page already lifted under the pointer goes on from where it is.
+    const up = turns.find((t) => t.peek && t.leaf === leaf && t.over === over)
+    if (up) {
+      Object.assign(up, { peek: false, lit, time, at: performance.now() + delay - up.p * time })
+      leaf.classList.remove("peeking")
+      if (up.sheet && !up.fresh) leaf.style.visibility = "hidden"
+      raf ||= requestAnimationFrame(frame)
+      return delay + time
+    }
     turns.push({ leaf, i, over, lit, at: performance.now() + delay, time, lag: cover ? 0.05 : quick ? 0.26 : 0.3, twist: cover ? 0.02 : quick ? 0.1 : 0.16, under })
     raf ||= requestAnimationFrame(frame)
     return delay + time
@@ -238,9 +261,17 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
 
   function go(target) {
     target = Math.max(0, Math.min(N, target))
-    if (turns.length) { queued = target; return }
+    if (turns.some((t) => !t.peek)) { queued = target; return }
     if (target === turned) { place(); arrive(); return }
     const over = target > turned
+    // A page that was only lifted and is not the one now turned lies down at once.
+    for (let n = turns.length - 1; n >= 0; n--) {
+      const t = turns[n]
+      if (!t.peek || (t.over === over && t.i === (over ? turned : turned - 1))) continue
+      t.leaf.classList.remove("peeking")
+      if (t.sheet) t.sheet.dispose(); else t.wait?.then(() => t.sheet?.dispose())
+      turns.splice(n, 1)
+    }
     const list = over ? leaves.slice(turned, target).map((l, k) => [l, turned + k]) : leaves.slice(target, turned).map((l, k) => [l, target + k]).reverse()
     let end = 0, delay = 0
     for (const [leaf, i] of list) {
@@ -262,14 +293,14 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
 
   // On a phone the reading goes page by page: right page, turn, left page, right page.
   function next() {
-    if (turns.length) { queued = Math.min(N, (queued ?? turned) + 1); return }
+    if (turns.some((t) => !t.peek)) { queued = Math.min(N, (queued ?? turned) + 1); return }
     if (!narrow()) return go(turned + 1)
     if (turned === 0) { side = "right"; return go(1) }
     if (side === "left" && turned < N) { side = "right"; place(); arrive(); return }
     side = "left"; go(turned + 1)
   }
   function prev() {
-    if (turns.length) { queued = Math.max(0, (queued ?? turned) - 1); return }
+    if (turns.some((t) => !t.peek)) { queued = Math.max(0, (queued ?? turned) - 1); return }
     if (!narrow()) return go(turned - 1)
     if (side === "right" && turned > 1 && turned < N) { side = "left"; place(); arrive(); return }
     side = "right"; go(turned - 1)
@@ -346,6 +377,38 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     turnedBy = true
     if (slid > 0) next(); else prev()
   }
+  // Where a page can be turned, it says so: under the pointer it lifts a tenth of the way, as a page does when a
+  // thumb is slid under its edge, and lies down again when the pointer moves off. A click takes it on from there.
+  const LIFT = 0.15, CURL = 0.42
+  const down_ = () => { let any = false; for (const t of turns) if (t.peek && t.want) { t.want = 0; any = true } if (any) raf ||= requestAnimationFrame(frame) }
+  // It is steady: it comes up only when the pointer has rested a moment on a bare part of the page, and once up
+  // it stays up while the pointer is anywhere on that page (over its links, its map, its stamps), going down only
+  // when the pointer has plainly left the page.
+  let rise = 0, sink = 0, wanted = null
+  const lower = () => { clearTimeout(rise); wanted = null; if (!sink) sink = setTimeout(() => { sink = 0; down_() }, 220) }
+  const hover = (e) => {
+    if (e.pointerType !== "mouse" || !GL || still || e.buttons) return
+    const face = e.target.closest?.(".leaf .face")
+    if (!face || face.inert || e.target.closest(".mark") || turns.some((t) => !t.peek) || book.classList.contains("drop")) return lower()
+    const over = !face.classList.contains("verso"), i = over ? turned : turned - 1, leaf = leaves[i]
+    if (!leaf || face.closest(".leaf") !== leaf) return lower()
+    const here = turns.find((t) => t.peek && t.leaf === leaf && t.over === over)
+    if (here?.want) { clearTimeout(sink); sink = 0; return }
+    if (e.target.closest("a, button, [data-still], .worldbox")) return lower()
+    if (wanted === leaf) return
+    clearTimeout(rise); wanted = leaf
+    rise = setTimeout(() => {
+      wanted = null
+      if (!alive || turns.some((t) => !t.peek)) return
+      clearTimeout(sink); sink = 0
+      const card = leaf.classList.contains("cover"), lift = card ? LIFT * 0.7 : LIFT
+      let up = turns.find((t) => t.peek && t.leaf === leaf && t.over === over)
+      for (const t of turns) if (t.peek && t !== up) t.want = 0
+      if (!up) turns.push(up = { leaf, i, over, lit: true, peek: true, p: 0, want: lift, at: 0, time: card ? 1450 : 1150, lag: card ? 0.05 : 0.3, twist: card ? 0.02 : CURL, under: { right: false, left: false } })
+      up.want = lift
+      raf ||= requestAnimationFrame(frame)
+    }, 140)
+  }
   const key = (e) => {
     if (e.target.closest?.("input, textarea, select")) return
     if (e.key === "ArrowRight") next()
@@ -362,6 +425,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   book.addEventListener("pointerdown", down); book.addEventListener("pointerup", up); book.addEventListener("pointercancel", up)
   book.addEventListener("pointermove", drawn); addEventListener("wheel", slide, { passive: false }); addEventListener("pointerup", outside)
   book.addEventListener("pointerdown", press); book.addEventListener("pointermove", drift); addEventListener("pointerup", letGo); addEventListener("pointercancel", letGo)
+  book.addEventListener("pointermove", hover); book.addEventListener("pointerleave", lower)
   addEventListener("keydown", key)
   addEventListener("resize", fit)
   fit()
@@ -380,12 +444,12 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       book.removeEventListener("pointerdown", down); book.removeEventListener("pointerup", up); book.removeEventListener("pointercancel", up)
       removeEventListener("keydown", key); removeEventListener("wheel", slide); removeEventListener("pointerup", letGo); removeEventListener("pointercancel", letGo); removeEventListener("pointerup", outside)
       book.removeEventListener("pointerdown", press); book.removeEventListener("pointermove", drift); book.removeEventListener("pointermove", drawn); letGo()
-      removeEventListener("resize", fit)
+      removeEventListener("resize", fit); book.removeEventListener("pointermove", hover); book.removeEventListener("pointerleave", lower); clearTimeout(rise); clearTimeout(sink)
       clearTimeout(waits.left); clearTimeout(waits.right)
       for (const t of turns) { t.root?.remove(); t.sheet?.dispose() }
       turns.length = 0
       GL?.dispose(); GL = null
-      for (const leaf of leaves) { leaf.style.transform = ""; leaf.style.visibility = "" }
+      for (const leaf of leaves) { leaf.style.transform = ""; leaf.style.visibility = ""; leaf.classList.remove("peeking") }
       for (const face of book.querySelectorAll(".face")) { face.classList.remove("seen", "done"); delete face.dataset.seen; face.inert = false }
     },
   }

@@ -514,3 +514,17 @@
     82% { opacity: 0.8; transform: translate(0, 12px) scale(1); filter: blur(10px); }
     100% { opacity: 0; transform: translate(0, 12px) scale(1); filter: blur(10px); }
   }
+
+/* A page lifted under the pointer is drawn by its sheet. The page itself stays where it was, so that it is still
+   what the pointer is on, but it is not seen (nor is its bookmark): what shows under the lifted corner is the page
+   beneath (engine.js). */
+.leaf.peeking .mark { visibility: hidden; }
+.leaf.peeking .face { opacity: 0; }
+/* A doodle beside a section's heading (Pages.jsx: Doodle): drawn with the blue pen, a little off level. */
+.face h2 .doodle { display: inline-flex; align-items: flex-end; margin: 0 12px 0 -2px; vertical-align: -3px; color: var(--blue); rotate: -7deg; }
+.face h2 .doodle svg { flex: none; }
+.face h2 .doodle.beans { position: relative; display: inline-block; width: 50px; height: 46px; margin: 0 10px 0 -3px; vertical-align: -6px; rotate: none; }
+.face h2 .doodle.beans svg { position: absolute; }
+.face h2 .doodle.beans svg:nth-child(1) { left: 0; bottom: 0; rotate: -20deg; }
+.face h2 .doodle.beans svg:nth-child(2) { left: 19px; bottom: -1px; rotate: 35deg; }
+.face h2 .doodle.beans svg:nth-child(3) { left: 9px; bottom: 15px; rotate: -55deg; }

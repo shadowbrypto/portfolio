@@ -56,6 +56,7 @@ const unit = (x) => Math.min(1, Math.max(0, x))
 const mix = (a, b, t) => a + (b - a) * unit(t)
 // A leaf let go: it leaves at the speed the finger had and settles onto the page.
 const fall = (g, launch) => { const g2 = g * g, g3 = g2 * g; return (g3 - 2 * g2 + g) * launch + (3 * g2 - 2 * g3) }
+const LIFT = 0.12, CURL = 0.26, LEAN = 0.07
 const USED = "a, button, input, textarea, select, label, [data-still], .worldbox"
 
 // The bookmarks: the desk book's own (book.css: .mark), one on the leaf each section opens at.
@@ -218,7 +219,10 @@ export default function Pad() {
           const d = (T.target - T.e) * (1 - Math.pow(0.01, dt / 0.42))
           T.e += d; T.speed += (d / dt - T.speed) * 0.5
           T.sheet.hand += (T.handTo - T.sheet.hand) * (1 - Math.pow(0.01, dt / 0.5))
+          // Only lifted, the leaf comes up by its corner, which curls; carried further it straightens.
+          if (T.lift && !LEAVES[T.i].card) T.sheet.twist = mix(CURL, LEAN, Math.abs(T.target - T.base - T.lift) / 0.25)
         } else if (T.start != null) {
+          if (T.sheet.twist > LEAN) T.sheet.twist = Math.max(LEAN, T.sheet.twist - dt * 0.6)
           const g = unit((now - T.start) / T.dur)
           T.e = unit(T.from + (T.to - T.from) * (T.launch == null ? smooth(g) : fall(g, T.launch)))
           if (g >= 1) { T.e = T.to; T.landed = 1; changed = true }
@@ -324,7 +328,8 @@ export default function Pad() {
     const stopHold = () => { if (hold) { clearTimeout(hold.timer); hold = null } }
     const again = () => {
       if (!hold) return
-      if (press?.T) { if (press.T.shown) return stopHold(); drop(press.T); press.T = null }
+      // The leaf lifted under the finger is the first to go; go() takes it on from where it is.
+      if (press?.T) press.T = null
       const next = at + (hold.forward ? 1 : -1)
       if (next < 0 || next > LAST) return stopHold()
       const time = mix(1150, 680, hold.count / 6)
@@ -338,7 +343,10 @@ export default function Pad() {
       const i = forward ? at : at - 1
       if (!gl || i < 0 || i >= LAST) return false
       const T = live(i) || begin(i, forward)
-      Object.assign(T, { mode: "drag", intent: forward, base: T.e, target: T.e, y0: e.clientY, speed: 0, handTo: across(e, el.getBoundingClientRect()) })
+      // Under the finger the leaf lifts a tenth of the way at once: it shows that it turns, and which way.
+      const lift = T.shown ? 0 : forward ? LIFT : -LIFT, x = across(e, el.getBoundingClientRect())
+      // It comes up by the corner nearest the finger: the right-hand one unless the finger is well to the left.
+      Object.assign(T, { mode: "drag", intent: forward, base: T.e, lift, target: unit(T.e + lift), y0: e.clientY, speed: 0, handTo: lift ? (x < 0.35 ? Math.min(x, 0.1) : Math.max(x, 0.9)) : x })
       if (T.sheet && !T.shown) T.sheet.hand = T.handTo
       press.T = T
       try { el.setPointerCapture(e.pointerId) } catch { /* the finger has already gone */ }
@@ -359,19 +367,19 @@ export default function Pad() {
     const move = (e) => {
       if (!press || e.pointerId !== press.id) return
       const dx = e.clientX - press.x, dy = e.clientY - press.y, box = el.getBoundingClientRect()
+      if (Math.hypot(dx, dy) > 8) press.moved = true
       if (Math.hypot(dx, dy) > (hold?.fired ? 40 : 8)) stopHold()
       if (hold?.fired) return
       const T = press.T
       if (T) {
         const span = box.height * 0.5 * 1.15
-        // A stroke across is not lifting the leaf.
-        if (!T.shown && Math.abs(dx) > Math.abs(dy) * 1.3) return
-        T.target = unit(T.base - (e.clientY - T.y0) / span)
+        const far = -(e.clientY - T.y0) / span
+        T.target = unit(T.base + T.lift + far)
         T.handTo = across(e, box)
         // Drawn the other way, the stroke means the other leaf: up takes the next by its foot, down brings the
         // last one back.
         const other = T.intent ? e.clientY - T.y0 > 22 : T.y0 - e.clientY > 22
-        if (other && !T.shown && T.target === T.base && Math.abs(dy) > Math.abs(dx)) { drop(T); press.T = null; take(e, !T.intent) }
+        if (other && Math.abs(T.base - (T.intent ? 0 : 1)) < 0.001 && Math.abs(dy) > Math.abs(dx)) { drop(T); lay(); press.T = null; take(e, !T.intent) }
         kick()
         return
       }
@@ -402,15 +410,17 @@ export default function Pad() {
         if (cancelled) return
         if (wide) { swallow = e.timeStamp; go(at + (dx < 0 ? 1 : -1)) }
         else if (p.free && Math.hypot(dx, dy) < 8) { swallow = e.timeStamp; go(at + (p.forward ? 1 : -1)) }
+        // A flick quicker than the sheet could be shown still turns the page.
+        else if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) { swallow = e.timeStamp; go(at + (dy < 0 ? 1 : -1)) }
         return
       }
       swallow = e.timeStamp
       const toward = T.intent ? 1 : -1
-      const done = T.intent ? T.target - T.base : T.base - T.target
+      const done = (T.intent ? 1 : -1) * (T.target - T.base - T.lift), tapped = !cancelled && p.free && !p.moved
       // Barely lifted and drawn across, it was a stroke across after all.
       const swept = !cancelled && wide && done < 0.1
       if (swept && (dx < 0) !== T.intent) setTimeout(() => go(at + (dx < 0 ? 1 : -1)), 0)
-      const keep = !cancelled && (swept ? (dx < 0) === T.intent : done >= 0.1 || (T.speed * toward > 0.8 && done > 0.02))
+      const keep = tapped || !cancelled && (swept ? (dx < 0) === T.intent : done >= 0.1 || (T.speed * toward > 0.8 && done > 0.02))
       const to = keep === T.intent ? 1 : 0
       const far = Math.max(Math.abs(to - T.e), 0.001), dur = Math.max(0.3, 1.15 * Math.sqrt(far) * (0.95 + Math.random() * 0.13))
       Object.assign(T, { mode: "fall", from: T.e, to, start: performance.now(), delay: 0, dur: dur * 1000, launch: Math.max(0, Math.min(2, (T.speed * Math.sign(to - T.e) * dur) / far)) })

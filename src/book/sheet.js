@@ -36,11 +36,11 @@ export function createSheets(book, host) {
   const light = new DirectionalLight(0xffffff, 1)
   light.castShadow = true
   light.shadow.mapSize.set(1024, 1024)
-  light.shadow.radius = 14
+  light.shadow.radius = 7
   light.shadow.bias = -0.0006
   scene.add(light, light.target)
   // Two sheets of nothing that only show the shadow falling on them: one over each open page.
-  const catcher = () => { const m = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ opacity: 0.3, color: 0x281c08 })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m }
+  const catcher = () => { const m = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ opacity: 0.5, color: 0x281c08 })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m }
   const under = [catcher(), catcher()]
   const sheets = new Set()
   let wide = 0, high = 0, lost = false
@@ -89,10 +89,14 @@ export function createSheets(book, host) {
       uniforms: { front: { value: tex[0] }, back: { value: tex[1] }, over: { value: 0 } },
       vertexShader: `varying vec2 vUv; varying vec3 vN;
         void main() { vUv = uv; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform sampler2D front; uniform sampler2D back; uniform float over; varying vec2 vUv; varying vec3 vN;
+      fragmentShader: `        uniform sampler2D front; uniform sampler2D back; uniform float over; varying vec2 vUv; varying vec3 vN;
+          // Whether the sheet (the page and its bookmark) is there at this point of it.
+          float there(vec2 p, bool up) { return (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) ? 0.0 : step(0.5, (up ? texture2D(front, p) : texture2D(back, p)).a); }
+          #define A(p) there(p, up)
         void main() {
           bool up = vN.z >= 0.0;
-          vec4 c = up ? texture2D(front, vUv) : texture2D(back, vec2(vUv.x, 1.0 - vUv.y));
+          vec2 q = up ? vUv : vec2(vUv.x, 1.0 - vUv.y);
+          vec4 c = up ? texture2D(front, q) : texture2D(back, q);
           float from = (1.0 - vUv.y) * 1.0800;   // how far from the binding, in pages
           if (c.a < 0.5) discard;
           vec3 n = normalize(vN) * (up ? 1.0 : -1.0);
@@ -105,6 +109,11 @@ export function createSheets(book, host) {
           float air = sin(3.14159265 * over);
           float fold = (1.0 - smoothstep(0.0, 0.05, from)) * 0.34 * air + (1.0 - smoothstep(0.0, 0.012, from)) * 0.42 * (1.0 - over);
           dark = 1.0 - (1.0 - dark) * (1.0 - fold);
+          // A clean edge: the sheet's own outline (the page and its bookmark) is drawn as a fine dark line, so a
+          // page lifted off the one beneath is plainly a separate sheet.
+          vec2 w = vec2(length(vec2(dFdx(q.x), dFdy(q.x))), length(vec2(dFdx(q.y), dFdy(q.y)))) * 1.25;
+          float rim = 1.0 - min(min(A(q + vec2(w.x, 0.0)), A(q - vec2(w.x, 0.0))), min(A(q + vec2(0.0, w.y)), A(q - vec2(0.0, w.y))));
+          dark = 1.0 - (1.0 - dark) * (1.0 - rim * 0.5);
           gl_FragColor = vec4(mix(c.rgb / c.a, vec3(0.141, 0.102, 0.031), dark), 1.0);
         }`,
     })
