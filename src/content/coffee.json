@@ -140,5 +140,19 @@
       48.13
     ],
     "photo": "img-2673.jpg"
+  },
+  {
+    "name": "Competicion",
+    "roaster": "Nomad",
+    "origin": "Colombia",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 5,
+    "place": "Barcelona",
+    "at": [
+      2.18,
+      41.39
+    ],
+    "photo": "img-2672.jpg"
   }
 ]
