@@ -12,5 +12,19 @@
     ],
     "photo": "img-2682.jpg",
     "roaster": "People's Possession"
+  },
+  {
+    "name": "The Mark of the Beast",
+    "roaster": "People's Possession",
+    "origin": "dunno",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 5,
+    "place": "Paris",
+    "at": [
+      2.35,
+      48.86
+    ],
+    "photo": "img-2680.jpg"
   }
 ]
