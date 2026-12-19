@@ -286,12 +286,48 @@ function Town({ id, value, used, onType, onPick }) {
   )
 }
 
-// What was written in this field in the other entries of the list, each once, the most used first: offered under
-// the field as it is typed in (the browser's own list of suggestions).
+// What was written in this field in the other entries of the list, each once with how often, the most used first.
 const said = (list, key) => {
   const n = new Map()
   for (const e of list || []) { const v = typeof e[key] === "string" ? e[key].trim() : ""; if (v) n.set(v, (n.get(v) || 0) + 1) }
-  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v)
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+}
+
+// A line that offers what was written in it before: the list opens under it as soon as it has the cursor, narrows as
+// it is typed in, and a press (or the arrows and Enter) writes the one picked. It is the town field's list.
+function Said({ id, value, offers, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState(-1)
+  const q = plainText(value || "")
+  const found = useMemo(() => {
+    const hit = offers.filter(([v]) => plainText(v).includes(q)).sort((a, b) => plainText(b[0]).startsWith(q) - plainText(a[0]).startsWith(q)).slice(0, 7)
+    return hit.length === 1 && hit[0][0] === value ? [] : hit
+  }, [q, offers, value])
+  useEffect(() => setAt(-1), [q])
+  const pick = (v) => { onChange(v); setOpen(false) }
+  const key = (e) => {
+    if (!open || !found.length) return
+    if (e.key === "ArrowDown") { e.preventDefault(); setAt((n) => (n + 1) % found.length) }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setAt((n) => (n - 1 + found.length) % found.length) }
+    else if (e.key === "Enter" && at >= 0) { e.preventDefault(); pick(found[at][0]) }
+    else if (e.key === "Escape") setOpen(false)
+  }
+  const shown = open && found.length > 0
+  return (
+    <span className="town">
+      <input id={id} type="text" value={value ?? ""} autoComplete="off" role="combobox" aria-expanded={shown} aria-controls={`${id}-list`} aria-autocomplete="list"
+        onChange={(e) => { onChange(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={key} />
+      {shown && (
+        <span className="found" id={`${id}-list`} role="listbox">
+          {found.map(([v, n], i) => (
+            <button type="button" key={v} role="option" aria-selected={i === at} tabIndex={-1} onPointerDown={(e) => { e.preventDefault(); pick(v) }}>
+              <b>{v}</b><span className="ef">{n === 1 ? "used once" : `used ${n} times`}</span>
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  )
 }
 
 function Field({ field, part, entry, set, towns, list }) {
@@ -321,13 +357,19 @@ function Field({ field, part, entry, set, towns, list }) {
   )
   const change = (e) => put(field.type === "number" ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value)
   const offers = field.type === "text" && !field.plain ? said(list, field.key) : []
+  if (offers.length) return (
+    <div className={field.half ? "field half" : "field"}>
+      <label className="k ef" htmlFor={id}>{field.label}{field.need && <b aria-hidden="true"> *</b>}</label>
+      <Said id={id} value={value} offers={offers} onChange={put} />
+      {field.hint && <span className="hint ef">{typeof field.hint === "function" ? field.hint(entry) : field.hint}</span>}
+    </div>
+  )
   return (
     <label className={field.half ? "field half" : "field"} htmlFor={id}>
       <span className="k ef">{field.label}{field.need && <b aria-hidden="true"> *</b>}</span>
       {field.type === "long"
         ? <textarea id={id} rows={2} value={value ?? ""} onChange={change} />
-        : <input id={id} type={field.type === "number" ? "number" : "text"} value={value ?? ""} onChange={change} autoComplete="off" {...(offers.length ? { list: `${id}-said` } : {})} {...(field.plain ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})} />}
-      {offers.length > 0 && <datalist id={`${id}-said`}>{offers.map((v) => <option key={v} value={v} />)}</datalist>}
+        : <input id={id} type={field.type === "number" ? "number" : "text"} value={value ?? ""} onChange={change} autoComplete="off" {...(field.plain ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})} />}
       {field.hint && <span className="hint ef">{typeof field.hint === "function" ? field.hint(entry) : field.hint}</span>}
     </label>
   )

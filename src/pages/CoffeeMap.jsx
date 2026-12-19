@@ -156,8 +156,10 @@ export default function CoffeeMap() {
       const stamp = target.closest?.(".stamp"), dot = target.closest?.(".dot")
       return stamp ? { coffee: stamps.indexOf(stamp) } : dot ? { town: dots.indexOf(dot) } : null
     }
-    const over = (e) => { const what = pick(e.target); if (what) show(what) }
-    const away = (e) => { if (pick(e.target) && !pick(e.relatedTarget || el)) show(kept) }
+    // Pointing is for a mouse. A finger only picks: under one, a stamp shown for the length of the touch and then
+    // taken back would flicker between the old coffee and the new.
+    const over = (e) => { if (e.pointerType === "touch") return; const what = pick(e.target); if (what) show(what) }
+    const away = (e) => { if (e.pointerType === "touch") return; if (pick(e.target) && !pick(e.relatedTarget || el)) show(kept) }
 
     const wheel = (e) => { e.preventDefault(); cancelAnimationFrame(raf); zoomAt(k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0024)), e.clientX, e.clientY) }
     const fingers = new Map()
@@ -190,7 +192,9 @@ export default function CoffeeMap() {
       if (b === into) return glide(k * 1.9, cx, cy)
       if (b === out) return glide(k / 1.9, cx, cy)
       if (b === all) return glide(1, mid.x, mid.y)
-      if (moved > 4) return
+      // A click that ends a drag of the map picks nothing. Only on the map: the stamps are never dragged, and a
+      // drag of the map some time before must not make them deaf.
+      if (moved > 4 && box.contains(e.target)) { moved = 0; return }
       // A click keeps a stamp or a dot on the facing page; a click on it again, or on bare map, lets it go.
       const what = pick(e.target)
       if (!what) return
