@@ -8,6 +8,7 @@ import {
 
 const COLS = 10, ROWS = 36
 const PH = 600          // a page's height in the book's own units
+const LONG = (PH + 48) / PH   // the sheet runs a bookmark's height past the page's far edge (shot.js: ROOM)
 const EYE = 60000       // the eye is very far above the book: a leaf in the air stays exactly the width of the book it is bound into
 const LAMP = [-0.12, 0.4, 0.86]
 const rad = Math.PI / 180
@@ -75,7 +76,7 @@ export function createSheets(book, host) {
     const uv = new Float32Array(n * 2), idx = []
     for (let j = 0; j <= ROWS; j++) for (let i = 0; i <= COLS; i++) {
       const v = j * (COLS + 1) + i
-      uv[v * 2] = i / COLS; uv[v * 2 + 1] = j / ROWS
+      uv[v * 2] = i / COLS; uv[v * 2 + 1] = 1 - j / ROWS
       if (i < COLS && j < ROWS) idx.push(v, v + COLS + 1, v + 1, v + 1, v + COLS + 1, v + COLS + 2)
     }
     geo.setAttribute("position", new Float32BufferAttribute(n * 3, 3))
@@ -91,7 +92,8 @@ export function createSheets(book, host) {
       fragmentShader: `uniform sampler2D front; uniform sampler2D back; uniform float over; varying vec2 vUv; varying vec3 vN;
         void main() {
           bool up = vN.z >= 0.0;
-          vec4 c = up ? texture2D(front, vec2(vUv.x, 1.0 - vUv.y)) : texture2D(back, vUv);
+          vec4 c = up ? texture2D(front, vUv) : texture2D(back, vec2(vUv.x, 1.0 - vUv.y));
+          float from = (1.0 - vUv.y) * 1.0800;   // how far from the binding, in pages
           if (c.a < 0.5) discard;
           vec3 n = normalize(vN) * (up ? 1.0 : -1.0);
           // Flat under the lamp is the page's own colour, so the sheet and the page it becomes are the same.
@@ -101,7 +103,7 @@ export function createSheets(book, host) {
           // is up in the air, and while it is the lower page the upper one's edge lies over its first few pixels.
           // (The photograph already carries the soft shade every page has along its binding.)
           float air = sin(3.14159265 * over);
-          float fold = (1.0 - smoothstep(0.0, 0.05, vUv.y)) * 0.34 * air + (1.0 - smoothstep(0.0, 0.012, vUv.y)) * 0.42 * (1.0 - over);
+          float fold = (1.0 - smoothstep(0.0, 0.05, from)) * 0.34 * air + (1.0 - smoothstep(0.0, 0.012, from)) * 0.42 * (1.0 - over);
           dark = 1.0 - (1.0 - dark) * (1.0 - fold);
           gl_FragColor = vec4(mix(c.rgb / c.a, vec3(0.141, 0.102, 0.031), dark), 1.0);
         }`,
@@ -109,7 +111,8 @@ export function createSheets(book, host) {
     const mesh = new Mesh(geo, mat)
     mesh.frustumCulled = false
     mesh.castShadow = true
-    mesh.customDepthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide })
+    // The shadow is the page's and its bookmark's, not the empty room round the bookmark.
+    mesh.customDepthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: tex[0], alphaTest: 0.5, side: DoubleSide })
     scene.add(mesh)
     const lag = card ? 0.03 : 0.2
     const me = {
@@ -123,14 +126,14 @@ export function createSheets(book, host) {
         mat.uniforms.over.value = me.e
         // The side the finger is on goes first and the other follows: one straight slant across the page, never a
         // peak (paper does not tent). Like the binding's, the lateness is all in the middle of the turn.
-        const h = (PH * s) / ROWS, tilt = (0.5 - me.hand) * 2, way = me.forward ? 1 : -1
+        const h = (PH * s * LONG) / ROWS, tilt = (0.5 - me.hand) * 2, way = me.forward ? 1 : -1
         const late = way * me.twist * Math.abs(tilt) * Math.sin(Math.PI * me.e)
         for (let i = 0; i <= COLS; i++) {
           const x = i / COLS, q = unit(me.e - late * (tilt < 0 ? 1 - x : x))
           let Y = 0, Z = 0
           for (let j = 0; j <= ROWS; j++) {
             const v = (j * (COLS + 1) + i) * 3
-            const a = bend(j / ROWS, q, lag, way), b = bend(Math.min(1, (j + 0.5) / ROWS), q, lag, way)
+            const a = bend(Math.min(1, (j / ROWS) * LONG), q, lag, way), b = bend(Math.min(1, ((j + 0.5) / ROWS) * LONG), q, lag, way)
             pos[v] = left + x * width; pos[v + 1] = -(bind + Y); pos[v + 2] = me.z + Z
             nor[v] = 0; nor[v + 1] = Math.sin(a * rad); nor[v + 2] = Math.cos(a * rad)
             Y += h * Math.cos(b * rad); Z += h * Math.sin(b * rad)

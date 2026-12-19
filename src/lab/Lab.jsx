@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import paperCss from "../book/paper.css?inline"
 import bookCss from "../book/book.css?inline"
 import padCss from "../book/pad.css?inline"
 import labCss from "./lab.css?inline"
 import { layPaper } from "../book/paper"
 import { profile } from "../content"
-import { LEAVES, LAST, NAMES, Pages, Marks } from "../pages/Pad"
+import { LEAVES, LAST, MARKS, NAMES, Pages } from "../pages/Pad"
 import { shoot } from "./shot"
 import { createSheets } from "./sheet"
 
@@ -23,6 +23,19 @@ const mix = (a, b, t) => a + (b - a) * unit(t)
 // A leaf let go: it leaves at the speed the finger had and settles onto the page.
 const fall = (g, launch) => { const g2 = g * g, g3 = g2 * g; return (g3 - 2 * g2 + g) * launch + (3 * g2 - 2 * g3) }
 const USED = "a, button, input, textarea, select, label, [data-still], .worldbox"
+
+// The bookmarks: the desk book's own (book.css: .mark), one on the leaf each section opens at.
+const Marks = memo(function Marks() {
+  return (
+    <nav className="lab-marks" aria-label="Sections">
+      {MARKS.map((m, k) => (
+        <div key={m.at} className="lab-mark" data-at={m.at} style={{ "--k": k }}>
+          <button type="button" className="mark" data-art={m.art} aria-label={`Open at ${m.label}`}><span><i></i><b>{m.label}</b></span></button>
+        </div>
+      ))}
+    </nav>
+  )
+})
 
 export default function Lab() {
   const book = useRef(null), pad = useRef(null)
@@ -48,6 +61,12 @@ export default function Lab() {
       el.querySelectorAll("[data-recto]").forEach((f) => f.classList.toggle("lies", +f.dataset.recto === bottom))
       el.querySelectorAll("[data-verso]").forEach((f) => f.classList.toggle("lies", +f.dataset.verso === top))
       el.classList.toggle("shut", top === -1 && bottom === 0)
+      // A bookmark is part of its leaf: at the foot while the leaf is unturned, past the head once it is turned,
+      // and on the sheet (not here) while the leaf is in the air.
+      el.querySelectorAll(".lab-mark").forEach((m) => {
+        const i = +m.dataset.at
+        m.classList.toggle("away", inAir(i)); m.classList.toggle("turned", i < at); m.classList.toggle("open", i === bottom)
+      })
     }
     // The pages a turn can bring up are kept drawn under the lower page, so landing only moves them.
     const near = () => {
@@ -55,7 +74,7 @@ export default function Lab() {
       el.querySelectorAll("[data-verso]").forEach((f) => f.classList.toggle("near", [at - 2, at - 1, at].includes(+f.dataset.verso)))
     }
     const say = () => {
-      el.querySelectorAll(".pad-tabs .tab").forEach((m) => { if (+m.dataset.at === at) m.setAttribute("aria-current", "true"); else m.removeAttribute("aria-current") })
+      el.querySelectorAll(".lab-mark").forEach((m) => { if (+m.dataset.at === at) m.firstChild.setAttribute("aria-current", "true"); else m.firstChild.removeAttribute("aria-current") })
       document.title = at === 0 || !NAMES[at] ? `Turn trial · ${profile.name}` : `${NAMES[at]} · Turn trial · ${profile.name}`
       near()
     }
@@ -65,7 +84,7 @@ export default function Lab() {
     const shots = new Map(), pool = new Map()
     const photo = (side, i) => {
       const key = side + i
-      if (!shots.has(key)) { const taking = shoot(face(side, i), sharp()); shots.set(key, taking); taking.catch(() => shots.delete(key)) }
+      if (!shots.has(key)) { const taking = shoot(face(side, i), sharp(), el.querySelector(`.lab-mark[data-at="${i}"]`)); shots.set(key, taking); taking.catch(() => shots.delete(key)) }
       return shots.get(key)
     }
     const empty = () => { pool.forEach((sh) => sh.dispose()); pool.clear() }
@@ -188,9 +207,10 @@ export default function Lab() {
     }
 
     const fit = () => {
-      const w = host.clientWidth, h = host.clientHeight, k = Math.min((w - 8) / 480, (h - 8) / 1250), pw = Math.max(480, Math.min(780, (w - 8) / k))
+      const w = host.clientWidth, h = host.clientHeight, k = Math.min((w - 8) / 480, (h - 8) / 1300), pw = Math.max(480, Math.min(780, (w - 8) / k))
       el.style.setProperty("--s", k.toFixed(4)); el.style.setProperty("--pw", `${pw.toFixed(1)}px`)
-      el.style.setProperty("--y", `${Math.max(4, (h - 1250 * k) / 2).toFixed(1)}px`)
+      // Room for a bookmark past the head and past the foot.
+      el.style.setProperty("--y", `${(Math.max(4, (h - 1300 * k) / 2) + 50 * k).toFixed(1)}px`)
     }
     fit()
     let sized = 0
@@ -237,7 +257,7 @@ export default function Lab() {
     const down = (e) => {
       if (!e.isPrimary || e.button) return
       const page = e.target.closest(".face"), free = page && !e.target.closest(USED)
-      press = { id: e.pointerId, x: e.clientX, y: e.clientY, T: null, drag: !e.target.closest(".worldbox, .pad-tabs"), free, forward: page ? page.dataset.recto !== undefined : true }
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, T: null, drag: !e.target.closest(".worldbox, .lab-mark"), free, forward: page ? page.dataset.recto !== undefined : true }
       stopHold()
       if (!free) return
       hold = { forward: press.forward, count: 0, fired: false, timer: setTimeout(again, 260) }
@@ -308,7 +328,7 @@ export default function Lab() {
     }
     const click = (e) => {
       if (e.timeStamp - swallow < 400) { e.preventDefault(); e.stopPropagation(); return }
-      const mark = e.target.closest(".pad-tabs .tab")
+      const mark = e.target.closest(".lab-mark")
       if (mark) return go(+mark.dataset.at)
       const page = e.target.closest(".face")
       if (!page || e.target.closest(USED)) return
@@ -320,8 +340,10 @@ export default function Lab() {
       if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(at - 1) }
     }
     const menu = (e) => { if (e.target.closest(".face") && !e.target.closest("a")) e.preventDefault() }
+    // A stroke that starts on a link or a picture is a stroke, not the browser carrying the link away.
+    const carry = (e) => e.preventDefault()
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up)
-    el.addEventListener("click", click, true); el.addEventListener("contextmenu", menu); addEventListener("keydown", key)
+    el.addEventListener("click", click, true); el.addEventListener("contextmenu", menu); el.addEventListener("dragstart", carry); addEventListener("keydown", key)
     if (import.meta.env.DEV) window.__lab = { go, at: () => at, turns: () => turns.map((T) => ({ i: T.i, e: +T.e.toFixed(3), mode: T.mode, shown: T.shown, landed: T.landed })) }
 
     return () => {
@@ -329,7 +351,7 @@ export default function Lab() {
       cancelAnimationFrame(raf); stopHold(); ro.disconnect(); clearTimeout(sized); empty()
       el.removeEventListener("pagechange", changedPage)
       el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up)
-      el.removeEventListener("click", click, true); el.removeEventListener("contextmenu", menu); removeEventListener("keydown", key)
+      el.removeEventListener("click", click, true); el.removeEventListener("contextmenu", menu); el.removeEventListener("dragstart", carry); removeEventListener("keydown", key)
       gl?.dispose()
     }
   }, [])

@@ -21,7 +21,7 @@ export const LEAVES = [
 ]
 export const LAST = LEAVES.length
 // How many leaves are turned when each section lies open, and the address and name of each opening.
-const MARKS = [{ at: 1, label: "About Me", art: "rings" }, { at: 2, label: "Work", art: "petals" }, { at: 3, label: "Photos", art: "cells" }, { at: 4, label: "Coffee", art: "steps" }]
+export const MARKS = [{ at: 1, label: "About Me", art: "rings" }, { at: 2, label: "Work", art: "petals" }, { at: 3, label: "Photos", art: "cells" }, { at: 4, label: "Coffee", art: "steps" }]
 const PATHS = ["/", "/about", "/work", "/photos", "/coffee", "/coffee"]
 export const NAMES = ["", "About Me", "Work", "Photos", "Coffee", "The last page"]
 const STRIPS = 14, PAGE = 600
@@ -306,6 +306,8 @@ export default function Pad() {
       if (!page || e.target.closest(USED)) return
       goRef.current(at.current + (page.dataset.verso !== undefined && !page.classList.contains("back") ? -1 : 1))
     }
+    // A stroke that starts on a link or a picture is a stroke, not the browser carrying the link away.
+    const carry = (e) => e.preventDefault()
     // A finger held on a page is turning pages, not asking for the browser's menu.
     const menu = (e) => { if (e.target.closest(".face") && !e.target.closest("a")) e.preventDefault() }
     const key = (e) => {
@@ -314,8 +316,8 @@ export default function Pad() {
       if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); goRef.current(at.current - 1) }
     }
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", drift); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up)
-    el.addEventListener("click", click, true); el.addEventListener("contextmenu", menu); addEventListener("keydown", key)
-    return () => { letGo(); el.removeEventListener("contextmenu", menu); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", drift); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("click", click, true); removeEventListener("keydown", key) }
+    el.addEventListener("click", click, true); el.addEventListener("contextmenu", menu); el.addEventListener("dragstart", carry); addEventListener("keydown", key)
+    return () => { letGo(); el.removeEventListener("contextmenu", menu); el.removeEventListener("dragstart", carry); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", drift); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("click", click, true); removeEventListener("keydown", key) }
   }, [])
 
   return (
