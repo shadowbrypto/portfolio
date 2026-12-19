@@ -240,5 +240,19 @@
     ],
     "photo": "img-7478.jpg",
     "note": "Most funkiest coffee ever"
+  },
+  {
+    "name": "Shoondisha",
+    "roaster": "The Miners",
+    "origin": "Ethiopia",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 4,
+    "place": "Prague",
+    "at": [
+      14.42,
+      50.09
+    ],
+    "photo": "img-2684.jpg"
   }
 ]
