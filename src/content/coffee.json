@@ -40,5 +40,20 @@
       48.86
     ],
     "photo": "img-2681.jpg"
+  },
+  {
+    "name": "Kolumbien- La Palestina",
+    "roaster": "Schvarz",
+    "origin": "Palestine",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 4,
+    "place": "Dusseldorf",
+    "at": [
+      6.78,
+      51.22
+    ],
+    "photo": "img-2683.jpg",
+    "note": "Reliable coffee. My go to choice"
   }
 ]
