@@ -168,5 +168,19 @@
       41.39
     ],
     "photo": "img-2666.jpg"
+  },
+  {
+    "name": "Pura Vida",
+    "roaster": "Supremo",
+    "origin": "Costa Rica",
+    "roast": "medium",
+    "brew": "Omniroast",
+    "rating": 3,
+    "place": "Munich",
+    "at": [
+      11.57,
+      48.13
+    ],
+    "photo": "img-2671.jpg"
   }
 ]
