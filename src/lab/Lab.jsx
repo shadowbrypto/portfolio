@@ -20,8 +20,8 @@ import { createSheets } from "./sheet"
 const smooth = (x) => x * x * x * (x * (x * 6 - 15) + 10)
 const unit = (x) => Math.min(1, Math.max(0, x))
 const mix = (a, b, t) => a + (b - a) * unit(t)
-// A leaf let go: it leaves at the speed the finger had and comes down still moving, as paper does.
-const fall = (g, launch) => { const g2 = g * g, g3 = g2 * g; return (g3 - 2 * g2 + g) * launch + (3 * g2 - 2 * g3) + (g3 - g2) * 0.5 }
+// A leaf let go: it leaves at the speed the finger had and settles onto the page.
+const fall = (g, launch) => { const g2 = g * g, g3 = g2 * g; return (g3 - 2 * g2 + g) * launch + (3 * g2 - 2 * g3) }
 const USED = "a, button, input, textarea, select, label, [data-still], .worldbox"
 
 export default function Lab() {
@@ -60,12 +60,21 @@ export default function Lab() {
       near()
     }
 
+    // A photograph is kept until its page changes, and the sheets of the two leaves a finger can take next are
+    // made ahead of time and wait, so taking a leaf costs nothing at the moment it is taken.
+    const shots = new Map(), pool = new Map()
+    const photo = (side, i) => {
+      const key = side + i
+      if (!shots.has(key)) { const taking = shoot(face(side, i), sharp()); shots.set(key, taking); taking.catch(() => shots.delete(key)) }
+      return shots.get(key)
+    }
+    const empty = () => { pool.forEach((sh) => sh.dispose()); pool.clear() }
     // Photographs are as sharp as the screen shows the page, no sharper.
     const sharp = () => Math.min(2, Math.max(1, Math.ceil((parseFloat(el.style.getPropertyValue("--s")) || 0.6) * devicePixelRatio * 4) / 4))
     const fail = () => {
       if (gone || !gl) return
       turns.forEach((T) => { T.dead = true; T.sheet?.dispose() }); turns = []
-      gl.dispose(); gl = null
+      empty(); gl.dispose(); gl = null
       lay(); setPlain(true)
     }
 
@@ -78,7 +87,19 @@ export default function Lab() {
       for (const i of order) for (const side of ["recto", "verso"]) {
         await idle()
         if (mine !== round || turns.length || gone) return
-        await shoot(face(side, i), sharp()).catch(() => {})
+        await photo(side, i).catch(() => {})
+      }
+      // The leaf ahead and the leaf behind wait as sheets.
+      const wanted = [at, at - 1].filter((i) => i >= 0 && i < LAST)
+      pool.forEach((sh, i) => { if (!wanted.includes(i)) { sh.dispose(); pool.delete(i) } })
+      for (const i of wanted) {
+        if (pool.has(i) || live(i)) continue
+        await idle()
+        const pair = await Promise.all([photo("recto", i), photo("verso", i)]).catch(() => null)
+        if (mine !== round || turns.length || gone || !gl || !pair) return
+        const sh = gl.sheet(pair[0], pair[1], { card: !!LEAVES[i].card })
+        sh.on = false
+        pool.set(i, sh)
       }
     }
 
@@ -87,16 +108,27 @@ export default function Lab() {
       const T = { i, forward, e: forward ? 0 : 1, mode: "wait", sheet: null, shown: false, landed: 0, dead: false, hand: 0.5 + (Math.random() - 0.5) * 0.6, handTo: null, speed: 0 }
       turns.push(T)
       round++
+      const take = (sh) => {
+        T.sheet = sh
+        sh.on = false; sh.forward = forward; sh.e = T.e; sh.hand = T.handTo ?? T.hand
+        if (T.mode !== "drag" && T.start == null) T.start = performance.now() + (T.delay || 0)
+        kick()
+      }
+      if (pool.has(i)) { const sh = pool.get(i); pool.delete(i); take(sh); return T }
       waiting++
-      Promise.all([shoot(face("recto", i), sharp()), shoot(face("verso", i), sharp())]).then(([front, back]) => {
+      Promise.all([photo("recto", i), photo("verso", i)]).then(([front, back]) => {
         waiting--
         if (T.dead || !gl) return
-        T.sheet = gl.sheet(front, back, { card: !!LEAVES[i].card })
-        T.sheet.forward = forward; T.sheet.hand = T.handTo ?? T.hand
-        if (T.mode !== "drag") T.start = performance.now() + (T.delay || 0)
-        kick()
+        take(gl.sheet(front, back, { card: !!LEAVES[i].card }))
       }).catch(() => { waiting--; fail() })
       return T
+    }
+    // A leaf that was taken and never moved is put back as it was.
+    const drop = (T) => {
+      T.dead = true
+      if (T.sheet) { if (T.shown || pool.has(T.i)) T.sheet.dispose(); else { T.sheet.on = false; pool.set(T.i, T.sheet) } }
+      turns = turns.filter((x) => x !== T)
+      kick()
     }
     // Send a leaf on its way by itself: to lie turned (1) or unturned (0).
     const send = (i, forward, delay, dur) => {
@@ -116,15 +148,19 @@ export default function Lab() {
         if (!T.sheet) continue
         if (T.landed) { if (++T.landed > 3) { T.sheet.dispose(); T.dead = true } continue }
         if (T.mode === "drag") {
-          const d = (T.target - T.e) * (1 - Math.pow(0.01, dt / 0.22))
-          T.e += d; T.speed = d / dt
-          T.sheet.hand += (T.handTo - T.sheet.hand) * (1 - Math.pow(0.01, dt / 0.3))
+          // Until the finger has moved it, a taken leaf is still the page lying there.
+          if (!T.shown && Math.abs(T.target - T.base) < 0.003) continue
+          // The leaf comes after the finger with a little weight, which is also what hides a finger's tremble.
+          const d = (T.target - T.e) * (1 - Math.pow(0.01, dt / 0.42))
+          T.e += d; T.speed += (d / dt - T.speed) * 0.5
+          T.sheet.hand += (T.handTo - T.sheet.hand) * (1 - Math.pow(0.01, dt / 0.5))
         } else if (T.start != null) {
           const g = unit((now - T.start) / T.dur)
           T.e = unit(T.from + (T.to - T.from) * (T.launch == null ? smooth(g) : fall(g, T.launch)))
           if (g >= 1) { T.e = T.to; T.landed = 1; changed = true }
-        }
+        } else continue
         T.sheet.e = T.e
+        T.sheet.on = true
         // In the piles the leaves lie in order: on the lower pile the earlier leaf is on top, on the upper the later.
         T.sheet.z = 1 + (1 - T.e) * (LAST - T.i) * 0.7 + T.e * (T.i + 1) * 0.7
         if (!T.shown) { T.shown = true; changed = true }
@@ -134,7 +170,8 @@ export default function Lab() {
       gl.draw()
       // The page under a leaf is changed in the same frame as the leaf is drawn, so there is never neither.
       if (changed) lay()
-      if (turns.length) kick(); else { last = 0; if (!waiting) warm() }
+      const moving = turns.some((T) => T.sheet && (T.landed || T.mode !== "drag" || T.shown && Math.abs(T.target - T.e) > 0.0004))
+      if (moving) kick(); else { last = 0; if (!turns.length && !waiting) warm() }
     }
 
     // Open the book with `to` leaves turned. Several riffle: each sets off a moment after the one before.
@@ -156,17 +193,27 @@ export default function Lab() {
       el.style.setProperty("--y", `${Math.max(4, (h - 1250 * k) / 2).toFixed(1)}px`)
     }
     fit()
-    const ro = new ResizeObserver(fit)
+    let sized = 0
+    const ro = new ResizeObserver(() => { fit(); clearTimeout(sized); sized = setTimeout(() => { shots.clear(); empty(); if (!turns.length) warm() }, 300) })
     ro.observe(host)
     lay(); say(); warm()
-    const changedPage = () => { if (!turns.length) warm() }
+    // A page that changed is photographed again, and so are they all when the book changes size.
+    const changedPage = (e) => {
+      const f = e.target.closest?.(".face")
+      if (f) shots.delete(f.dataset.recto !== undefined ? "recto" + f.dataset.recto : "verso" + f.dataset.verso); else shots.clear()
+      empty()
+      if (!turns.length) warm()
+    }
     el.addEventListener("pagechange", changedPage)
 
-    // The hand. A drag takes the leaf; a tap turns one; a finger held down keeps them coming.
+    // The hand. A leaf is taken the moment a finger lands on its page (the lower page: the leaf ahead; the upper:
+    // the one behind) and goes with the finger from there. Lifted without moving, it turns by itself; held still,
+    // the pages keep coming; a stroke across turns one.
     let press = null, swallow = 0, hold = null
     const stopHold = () => { if (hold) { clearTimeout(hold.timer); hold = null } }
     const again = () => {
       if (!hold) return
+      if (press?.T) { if (press.T.shown) return stopHold(); drop(press.T); press.T = null }
       const next = at + (hold.forward ? 1 : -1)
       if (next < 0 || next > LAST) return stopHold()
       const time = mix(1150, 680, hold.count / 6)
@@ -175,57 +222,88 @@ export default function Lab() {
       hold.timer = setTimeout(again, time * mix(0.26, 0.15, hold.count / 6))
       hold.count++
     }
+    const across = (e, box) => unit((e.clientX - box.left) / box.width)
+    const take = (e, forward) => {
+      const i = forward ? at : at - 1
+      if (!gl || i < 0 || i >= LAST) return false
+      const T = live(i) || begin(i, forward)
+      Object.assign(T, { mode: "drag", intent: forward, base: T.e, target: T.e, y0: e.clientY, speed: 0, handTo: across(e, el.getBoundingClientRect()) })
+      if (T.sheet && !T.shown) T.sheet.hand = T.handTo
+      press.T = T
+      try { el.setPointerCapture(e.pointerId) } catch { /* the finger has already gone */ }
+      kick()
+      return true
+    }
     const down = (e) => {
       if (!e.isPrimary || e.button) return
-      const page = e.target.closest(".face")
-      press = { id: e.pointerId, x: e.clientX, y: e.clientY, T: null, drag: !e.target.closest(".worldbox, .pad-tabs"), moved: false }
+      const page = e.target.closest(".face"), free = page && !e.target.closest(USED)
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, T: null, drag: !e.target.closest(".worldbox, .pad-tabs"), free, forward: page ? page.dataset.recto !== undefined : true }
       stopHold()
-      if (page && !e.target.closest(USED)) hold = { forward: page.dataset.recto !== undefined, count: 0, fired: false, timer: setTimeout(again, 260) }
+      if (!free) return
+      hold = { forward: press.forward, count: 0, fired: false, timer: setTimeout(again, 260) }
+      take(e, press.forward)
     }
     const move = (e) => {
       if (!press || e.pointerId !== press.id) return
       const dx = e.clientX - press.x, dy = e.clientY - press.y, box = el.getBoundingClientRect()
-      if (press.T) {
-        const T = press.T
-        T.target = unit(T.base - (e.clientY - T.y0) / (box.height * 0.55))
-        T.handTo = unit((e.clientX - box.left) / box.width)
+      if (Math.hypot(dx, dy) > (hold?.fired ? 40 : 8)) stopHold()
+      if (hold?.fired) return
+      const T = press.T
+      if (T) {
+        const span = box.height * 0.5 * 1.15
+        // A stroke across is not lifting the leaf.
+        if (!T.shown && Math.abs(dx) > Math.abs(dy) * 1.3) return
+        T.target = unit(T.base - (e.clientY - T.y0) / span)
+        T.handTo = across(e, box)
+        // Drawn the other way, the stroke means the other leaf: up takes the next by its foot, down brings the
+        // last one back.
+        const other = T.intent ? e.clientY - T.y0 > 22 : T.y0 - e.clientY > 22
+        if (other && !T.shown && T.target === T.base && Math.abs(dy) > Math.abs(dx)) { drop(T); press.T = null; take(e, !T.intent) }
         kick()
         return
       }
-      if (Math.hypot(dx, dy) > (hold?.fired ? 40 : 8)) { stopHold(); press.moved = true }
-      if (hold?.fired || !press.drag || !gl || Math.abs(dy) < 8 || Math.abs(dy) < Math.abs(dx) * 1.1) return
-      // The leaf this stroke means: up takes the next leaf by its foot, down brings the last one back.
-      const forward = dy < 0, i = forward ? at : at - 1
-      if (i < 0 || i >= LAST) { press.drag = false; return }
-      const T = live(i) || begin(i, forward)
-      Object.assign(T, { mode: "drag", intent: forward, base: T.e, target: T.e, y0: e.clientY, handTo: unit((e.clientX - box.left) / box.width) })
-      press.T = T
-      try { el.setPointerCapture(e.pointerId) } catch { /* the finger has already gone */ }
-      kick()
+      // On something that is used in place, the leaf is taken only once the finger is plainly drawing a stroke.
+      if (!press.drag || !gl || Math.abs(dy) < 8 || Math.abs(dy) < Math.abs(dx) * 1.1) return
+      take(e, dy < 0)
     }
     const up = (e) => {
       if (!press || e.pointerId !== press.id) return
-      const p = press
+      const p = press, held = hold?.fired
       press = null
-      if (hold?.fired) swallow = e.timeStamp
+      if (held) swallow = e.timeStamp
       stopHold()
-      if (!p.T) {
+      const dx = e.clientX - p.x, dy = e.clientY - p.y, cancelled = e.type === "pointercancel"
+      const wide = Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 1.3
+      const T = p.T
+      if (!T) {
         // A stroke across turns a page by itself: to the left for what comes next, to the right to go back. Where
         // no sheet can be drawn, a stroke up or down does the same.
-        const dx = e.clientX - p.x, dy = e.clientY - p.y
-        if (!p.drag || e.type === "pointercancel") return
-        if (Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 1.3) { swallow = e.timeStamp; go(at + (dx < 0 ? 1 : -1)) }
+        if (!p.drag || cancelled || held) return
+        if (wide) { swallow = e.timeStamp; go(at + (dx < 0 ? 1 : -1)) }
         else if (!gl && Math.abs(dy) > 40) { swallow = e.timeStamp; go(at + (dy < 0 ? 1 : -1)) }
         return
       }
+      if (!T.shown) {
+        // It never moved. A finger that only touched the page turns it; one that drew across turns that way.
+        drop(T)
+        if (cancelled) return
+        if (wide) { swallow = e.timeStamp; go(at + (dx < 0 ? 1 : -1)) }
+        else if (p.free && Math.hypot(dx, dy) < 8) { swallow = e.timeStamp; go(at + (p.forward ? 1 : -1)) }
+        return
+      }
       swallow = e.timeStamp
-      const T = p.T, toward = T.intent ? 1 : -1
-      const done = T.intent ? Math.max(T.e, T.target) : 1 - Math.min(T.e, T.target)
-      const keep = e.type !== "pointercancel" && (done >= 0.14 || (T.speed * toward > 0.9 && done > 0.03))
+      const toward = T.intent ? 1 : -1
+      const done = T.intent ? T.target - T.base : T.base - T.target
+      // Barely lifted and drawn across, it was a stroke across after all.
+      const swept = !cancelled && wide && done < 0.1
+      if (swept && (dx < 0) !== T.intent) setTimeout(() => go(at + (dx < 0 ? 1 : -1)), 0)
+      const keep = !cancelled && (swept ? (dx < 0) === T.intent : done >= 0.1 || (T.speed * toward > 0.8 && done > 0.02))
       const to = keep === T.intent ? 1 : 0
-      const far = Math.max(Math.abs(to - T.e), 0.001), dur = Math.max(0.24, 0.95 * Math.sqrt(far))
-      Object.assign(T, { mode: "fall", from: T.e, to, start: T.sheet ? performance.now() : null, delay: 0, dur: dur * 1000, launch: Math.max(0, Math.min(2.2, (T.speed * Math.sign(to - T.e) * dur) / far)) })
-      if (keep) { at = T.intent ? T.i + 1 : T.i; say() }
+      const far = Math.max(Math.abs(to - T.e), 0.001), dur = Math.max(0.3, 1.15 * Math.sqrt(far) * (0.95 + Math.random() * 0.13))
+      Object.assign(T, { mode: "fall", from: T.e, to, start: performance.now(), delay: 0, dur: dur * 1000, launch: Math.max(0, Math.min(2, (T.speed * Math.sign(to - T.e) * dur) / far)) })
+      const was = at
+      at = to === 1 ? Math.max(at, T.i + 1) : Math.min(at, T.i)
+      if (at !== was) say()
       kick()
     }
     const click = (e) => {
@@ -248,7 +326,7 @@ export default function Lab() {
 
     return () => {
       gone = true
-      cancelAnimationFrame(raf); stopHold(); ro.disconnect()
+      cancelAnimationFrame(raf); stopHold(); ro.disconnect(); clearTimeout(sized); empty()
       el.removeEventListener("pagechange", changedPage)
       el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up)
       el.removeEventListener("click", click, true); el.removeEventListener("contextmenu", menu); removeEventListener("keydown", key)

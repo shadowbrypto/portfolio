@@ -12,12 +12,14 @@ const EYE = 11000       // how far above the book the eye is (pad.css: the page 
 const LAMP = [-0.12, 0.4, 0.86]
 const rad = Math.PI / 180
 const unit = (x) => Math.min(1, Math.max(0, x))
-const soft = (x) => x * x * (3 - 2 * x)
 
-// The curve of a sheet held by its far edge: the edge leads, the paper at the binding is held and follows late.
-// u: how far from the binding (0 to 1). q: how far over (0 lying where it started, 1 lying where it ends).
-function bend(u, q, lag) {
-  const e = q * (1 + lag), edge = 180 * unit(e), spine = 180 * soft(unit(e - lag))
+// The curve of a sheet carried over by its far edge. The edge goes with the hand, exactly as far as the hand has
+// gone; the paper at the binding is held and follows late, most in the middle of the turn and not at all at either
+// end, so the sheet leaves flat and lands flat with no jump in between.
+// u: how far from the binding (0 to 1). e: how far over (0 on the lower page, 1 on the upper). way: +1 when it is
+// going up and over, -1 when it is coming back, so the edge always leads.
+function bend(u, e, lag, way) {
+  const edge = 180 * e, spine = 180 * unit(e - way * lag * Math.sin(Math.PI * e))
   return spine + (edge - spine) * (1 - (1 - u) * (1 - u))
 }
 
@@ -101,24 +103,25 @@ export function createSheets(book, host) {
     mesh.castShadow = true
     mesh.customDepthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide })
     scene.add(mesh)
-    const lag = card ? 0.05 : 0.3
+    const lag = card ? 0.03 : 0.2
     const me = {
       // e: how far over (0 on the lower page, 1 on the upper). forward: which way it set off, so which edge leads.
       // hand: where across the page the finger is (0 to 1); that side goes first. z: its place in the pile.
-      e: 0, forward: true, hand: 0.5, twist: card ? 0 : 0.22, z: 1,
+      // on: whether it is drawn (a sheet can be made ahead of time and wait).
+      e: 0, forward: true, hand: 0.5, twist: card ? 0 : 0.11, z: 1, on: true,
       place({ s, left, width, bind }) {
+        mesh.visible = me.on
+        if (!me.on) return
         // The side the finger is on goes first and the other follows: one straight slant across the page, never a
-        // peak (paper does not tent).
-        const h = (PH * s) / ROWS, tilt = (0.5 - me.hand) * 2, reach = me.twist * Math.abs(tilt)
-        const lean = me.forward ? me.e : 1 - me.e
+        // peak (paper does not tent). Like the binding's, the lateness is all in the middle of the turn.
+        const h = (PH * s) / ROWS, tilt = (0.5 - me.hand) * 2, way = me.forward ? 1 : -1
+        const late = way * me.twist * Math.abs(tilt) * Math.sin(Math.PI * me.e)
         for (let i = 0; i <= COLS; i++) {
-          const x = i / COLS
-          const q = unit(lean * (1 + reach) - reach * (tilt < 0 ? 1 - x : x))
+          const x = i / COLS, q = unit(me.e - late * (tilt < 0 ? 1 - x : x))
           let Y = 0, Z = 0
           for (let j = 0; j <= ROWS; j++) {
             const v = (j * (COLS + 1) + i) * 3
-            let a = bend(j / ROWS, q, lag), b = bend(Math.min(1, (j + 0.5) / ROWS), q, lag)
-            if (!me.forward) { a = 180 - a; b = 180 - b }
+            const a = bend(j / ROWS, q, lag, way), b = bend(Math.min(1, (j + 0.5) / ROWS), q, lag, way)
             pos[v] = left + x * width; pos[v + 1] = -(bind + Y); pos[v + 2] = me.z + Z
             nor[v] = 0; nor[v + 1] = Math.sin(a * rad); nor[v + 2] = Math.cos(a * rad)
             Y += h * Math.cos(b * rad); Z += h * Math.sin(b * rad)
@@ -134,10 +137,11 @@ export function createSheets(book, host) {
 
   function draw() {
     const at = view()
-    for (const sh of sheets) sh.place(at)
+    let seen = false
+    for (const sh of sheets) { sh.place(at); seen ||= sh.on }
     const tall = PH * at.s
     under.forEach((m, k) => {
-      m.visible = sheets.size > 0
+      m.visible = seen
       m.scale.set(at.width, tall, 1)
       m.position.set(at.left + at.width / 2, -(at.bind + (k ? -tall / 2 : tall / 2)), 0.5)
     })
