@@ -182,5 +182,19 @@
       48.13
     ],
     "photo": "img-2671.jpg"
+  },
+  {
+    "name": "Cyiya",
+    "roaster": "Black",
+    "origin": "Rwanda",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 4,
+    "place": "Bratislava",
+    "at": [
+      17.12,
+      48.15
+    ],
+    "photo": "img-2670.jpg"
   }
 ]
