@@ -310,6 +310,15 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   let settled = false
   const stir = () => { if (settled && !turns.length) { settled = false; book.classList.remove("turning") } }
   addEventListener("pointermove", stir, { passive: true })
+  // A page is turned by its bottom outer corner and nowhere else: the right-hand page by its bottom right corner
+  // (on), the left-hand page by its bottom left (back). A click or a rest of the pointer anywhere else on the paper
+  // is never taken for a turn. The shut book is the exception: its cover opens from anywhere on it.
+  const CORNER = 0.3
+  const corner = (e, face) => {
+    if (!turned || turned === N) return true
+    const r = face.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+    return y > 1 - CORNER && (face.classList.contains("verso") ? x < CORNER : x > 1 - CORNER)
+  }
   const click = (e) => {
     // The lift of a finger that has just turned the page is not also a tap on what lay under it.
     if (e.timeStamp - swiped < 400 || e.timeStamp - held < 400) { e.preventDefault(); return }
@@ -319,7 +328,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     // Something on the page that is used in place (the map) keeps its clicks: the page does not turn.
     if (e.target.closest("a, button, [data-still]")) return
     const face = e.target.closest(".leaf .face")
-    if (!face) return
+    if (!face || !corner(e, face)) return
     if (face.classList.contains("verso")) prev(); else next()
   }
   // A finger drawn across the page turns it, as on paper: to the left for what comes next, to the right to go back.
@@ -338,7 +347,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   const press = (e) => {
     letGo()
     const face = e.isPrimary && !e.button && e.target.closest(".leaf .face")
-    if (!face || e.target.closest("a, button, [data-still], .worldbox, .mark")) return
+    if (!face || e.target.closest("a, button, [data-still], .worldbox, .mark") || !corner(e, face)) return
     hold = { back: face.classList.contains("verso"), n: 0, x: e.clientX, y: e.clientY, fired: false, timer: setTimeout(keepOn, 260) }
   }
   const drift = (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > (hold.fired ? 40 : 8)) letGo(e) }
@@ -395,14 +404,25 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     // The stamps inside the cover stir under the pointer themselves, which a lifted page (a picture of it) would
     // hide: over them the page lies down and stays down.
     if (e.target.closest(".few .stamp")) return lower()
+    // Only the corner that turns the page lifts it.
+    if (!corner(e, face)) return lower()
     const here = turns.find((t) => t.peek && t.leaf === leaf && t.over === over)
     if (here?.want) { clearTimeout(sink); sink = 0; return }
     if (e.target.closest("a, button, [data-still], .worldbox")) return lower()
     if (wanted === leaf) return
     clearTimeout(rise); wanted = leaf
-    rise = setTimeout(() => {
+    rise = setTimeout(function lift_() {
       wanted = null
       if (!alive || turns.some((t) => !t.peek)) return
+      // One corner at a time: while the other page's corner is still in the air it is sent down, and this one
+      // waits until it lies. Two sheets moving against each other at once is what reads as a juggle.
+      if (turns.some((t) => t.peek && t.leaf !== leaf && t.p > 0.02)) {
+        clearTimeout(sink); sink = 0
+        for (const t of turns) if (t.peek && t.leaf !== leaf) t.want = 0
+        raf ||= requestAnimationFrame(frame)
+        wanted = leaf; rise = setTimeout(lift_, 60)
+        return
+      }
       clearTimeout(sink); sink = 0
       const card = leaf.classList.contains("cover"), lift = card ? LIFT * 0.7 : LIFT
       let up = turns.find((t) => t.peek && t.leaf === leaf && t.over === over)
@@ -429,6 +449,10 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   book.addEventListener("pointermove", drawn); addEventListener("wheel", slide, { passive: false }); addEventListener("pointerup", outside)
   book.addEventListener("pointerdown", press); book.addEventListener("pointermove", drift); addEventListener("pointerup", letGo); addEventListener("pointercancel", letGo)
   book.addEventListener("pointermove", hover); book.addEventListener("pointerleave", lower)
+  // A stroke that starts on a link or a picture is still a stroke across the page: the browser does not carry the
+  // link or the picture off instead.
+  const carry = (e) => e.preventDefault()
+  book.addEventListener("dragstart", carry)
   addEventListener("keydown", key)
   addEventListener("resize", fit)
   fit()
@@ -447,7 +471,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       book.removeEventListener("pointerdown", down); book.removeEventListener("pointerup", up); book.removeEventListener("pointercancel", up)
       removeEventListener("keydown", key); removeEventListener("wheel", slide); removeEventListener("pointerup", letGo); removeEventListener("pointercancel", letGo); removeEventListener("pointerup", outside)
       book.removeEventListener("pointerdown", press); book.removeEventListener("pointermove", drift); book.removeEventListener("pointermove", drawn); letGo()
-      removeEventListener("resize", fit); book.removeEventListener("pointermove", hover); book.removeEventListener("pointerleave", lower); clearTimeout(rise); clearTimeout(sink)
+      removeEventListener("resize", fit); book.removeEventListener("pointermove", hover); book.removeEventListener("pointerleave", lower); book.removeEventListener("dragstart", carry); clearTimeout(rise); clearTimeout(sink)
       clearTimeout(waits.left); clearTimeout(waits.right)
       for (const t of turns) { t.root?.remove(); t.sheet?.dispose() }
       turns.length = 0

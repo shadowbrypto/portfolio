@@ -353,10 +353,20 @@ export default function Pad() {
       kick()
       return true
     }
+    // A touch turns the page only at the two bottom corners of the lower page: the right one for what comes next
+    // (1), the left one to go back (-1). Anywhere else a touch is never taken for a turn (0); a stroke still is.
+    // The shut book opens from anywhere on its cover.
+    const corner = (e, page) => {
+      const lower = page.dataset.recto !== undefined
+      if (el.classList.contains("shut")) return lower ? 1 : -1
+      const r = page.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+      return !lower || y < 0.7 ? 0 : x > 0.7 ? 1 : x < 0.3 ? -1 : 0
+    }
     const down = (e) => {
       if (!e.isPrimary || e.button) return
-      const page = e.target.closest(".face"), free = page && !e.target.closest(USED)
-      press = { id: e.pointerId, x: e.clientX, y: e.clientY, T: null, drag: !e.target.closest(".worldbox, .pad-mark"), free, forward: page ? page.dataset.recto !== undefined : true }
+      const page = e.target.closest(".face")
+      const way = page && !e.target.closest(USED) ? corner(e, page) : 0, free = !!way, forward = page ? way ? way > 0 : page.dataset.recto !== undefined : true
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, T: null, drag: !e.target.closest(".worldbox, .pad-mark"), free, forward }
       stopHold()
       // Round the shut book is the desk, and a finger on the desk is the pen.
       if (!page && !e.target.closest(".pad-mark") && el.classList.contains("shut")) { press = null; return }
@@ -436,7 +446,8 @@ export default function Pad() {
       if (e.target.closest("[data-again]")) return go(1)
       const page = e.target.closest(".face")
       if (!page || e.target.closest(USED)) return
-      go(at + (page.dataset.recto !== undefined ? 1 : -1))
+      const way = corner(e, page)
+      if (way) go(at + way)
     }
     const key = (e) => {
       if (e.target.closest("input, textarea")) return
