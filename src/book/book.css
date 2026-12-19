@@ -286,15 +286,16 @@
   .stamps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; margin: 18px -22px 0 0; padding: 6px 0 0; }
   /* More than one row: the stamps are a little smaller and the rows come closer to the map, and the rows come a little closer to the map. */
   .stamps.many { margin-top: 8px; }
-  /* Past two rows the stamps are laid like shingles: each row lies over the lower half of the row above, so the
-     name at the top of every stamp can always be read. The town of a covered stamp shows when it is pointed at. */
-  .stamps.pile .stamp { margin-bottom: -27px; rotate: calc(var(--lean) * 2.3); translate: calc(var(--dx) + var(--row, 0px)) calc(var(--drop) * 1.5); }
+  /* Past two rows the stamps are laid like shingles: each row lies over the foot of the row above, covering its
+     town and no more, so the picture on every stamp is always seen whole. A stamp that is pointed at or picked
+     stirs where it lies and stays under the row below: it never comes up over a neighbour's picture. */
+  .stamps.pile .stamp { margin-bottom: -19px; rotate: calc(var(--lean) * 1.5); translate: calc(var(--dx) + var(--row, 0px)) calc(var(--drop) * 1.5); }
   /* Stuck on as they came: no row starts where the one above did, and no stamp sits square under another. */
   .stamps.pile .stamp:nth-child(n+8):nth-child(-n+14) { --row: 17px; }
   .stamps.pile .stamp:nth-child(n+15):nth-child(-n+21) { --row: -12px; }
   .stamps.pile .stamp:nth-child(n+22) { --row: 9px; }
-  .stamps.pile .stamp:hover, .stamps.pile .stamp:focus-visible, .stamps.pile .stamp.lit { rotate: calc(var(--lean) * 1.6); translate: calc(var(--dx) + var(--row, 0px)) calc(var(--drop) * 1.5 - 2px); }
-  .stamps.pile { padding-bottom: 27px; }
+  .stamps.pile .stamp:hover, .stamps.pile .stamp:focus-visible, .stamps.pile .stamp.lit { rotate: calc(var(--lean) * 1.1); translate: calc(var(--dx) + var(--row, 0px)) calc(var(--drop) * 1.5 - 2px); z-index: auto; }
+  .stamps.pile { padding-bottom: 19px; }
   /* The picked stamp comes to the top of the pile, so a dot on the map can show which stamp is its own. */
   .stamps.many .stamp .blank i { font-size: 9px; }
   .stamp { position: relative; width: 57px; height: 71px; margin: 0 1px 5px; padding: 0; border: 0; background: none; font: inherit; rotate: var(--lean); translate: 0 var(--drop); filter: drop-shadow(0.5px 1.5px 1.2px rgba(40, 28, 8, 0.42)); transition: rotate 220ms var(--settle), translate 220ms var(--settle), scale 220ms var(--settle), filter 220ms, opacity 200ms; }

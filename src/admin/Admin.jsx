@@ -113,7 +113,7 @@ const TABS = [
           { key: "photo", label: "Picture of the bag", type: "picture", edge: 1000, small: 240, hint: "Upright works best." },
           { key: "name", label: "What the coffee is called", type: "text", need: true },
           { key: "roaster", label: "Roastery", hint: "The brand on the bag.", type: "text" },
-          { key: "origin", label: "Where it grew, and how it was processed", type: "text", need: true },
+          { key: "origin", label: "Origin", hint: "Where it grew, and how it was processed.", type: "text", need: true },
           { key: "roast", label: "Roast", type: "choice", of: ["light", "medium", "dark"], half: true },
           { key: "brew", label: "Made as", type: "text", half: true },
           { key: "rating", label: "Review, in beans", type: "beans" },
@@ -286,7 +286,15 @@ function Town({ id, value, used, onType, onPick }) {
   )
 }
 
-function Field({ field, part, entry, set, towns }) {
+// What was written in this field in the other entries of the list, each once, the most used first: offered under
+// the field as it is typed in (the browser's own list of suggestions).
+const said = (list, key) => {
+  const n = new Map()
+  for (const e of list || []) { const v = typeof e[key] === "string" ? e[key].trim() : ""; if (v) n.set(v, (n.get(v) || 0) + 1) }
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v)
+}
+
+function Field({ field, part, entry, set, towns, list }) {
   const value = entry[field.key]
   const id = `f-${part.id}-${field.key}`
   const put = (v, more = {}) => set({ ...entry, ...more, [field.key]: v })
@@ -312,12 +320,14 @@ function Field({ field, part, entry, set, towns }) {
     </div>
   )
   const change = (e) => put(field.type === "number" ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value)
+  const offers = field.type === "text" && !field.plain ? said(list, field.key) : []
   return (
     <label className={field.half ? "field half" : "field"} htmlFor={id}>
       <span className="k ef">{field.label}{field.need && <b aria-hidden="true"> *</b>}</span>
       {field.type === "long"
         ? <textarea id={id} rows={2} value={value ?? ""} onChange={change} />
-        : <input id={id} type={field.type === "number" ? "number" : "text"} value={value ?? ""} onChange={change} autoComplete="off" {...(field.plain ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})} />}
+        : <input id={id} type={field.type === "number" ? "number" : "text"} value={value ?? ""} onChange={change} autoComplete="off" {...(offers.length ? { list: `${id}-said` } : {})} {...(field.plain ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})} />}
+      {offers.length > 0 && <datalist id={`${id}-said`}>{offers.map((v) => <option key={v} value={v} />)}</datalist>}
       {field.hint && <span className="hint ef">{typeof field.hint === "function" ? field.hint(entry) : field.hint}</span>}
     </label>
   )
@@ -327,8 +337,8 @@ function Field({ field, part, entry, set, towns }) {
 const missing = (part, entry) => part.fields.filter((f) => f.need && !filled(entry[f.key])).map((f) => f.label.split(",")[0].toLowerCase())
 const clean = (entry) => Object.fromEntries(Object.entries(entry).filter(([, v]) => v !== "" && v !== null && v !== undefined && v !== false))
 
-function Fields({ part, entry, set, towns }) {
-  return <div className="fields">{part.fields.map((f) => <Field key={f.key} field={f} part={part} entry={entry} set={set} towns={towns} />)}</div>
+function Fields({ part, entry, set, towns, list }) {
+  return <div className="fields">{part.fields.map((f) => <Field key={f.key} field={f} part={part} entry={entry} set={set} towns={towns} list={list} />)}</div>
 }
 
 // ---- A part that is one form ----
@@ -438,7 +448,7 @@ function ListPart({ part, list, save, towns, setEditing }) {
               )}
             </p>
             <h3>{open.i === "new" ? `A new ${part.noun}` : part.head(old) || `This ${part.noun}`}</h3>
-            <Fields part={part} entry={open.draft} set={(draft) => setOpen({ ...open, draft })} towns={towns} />
+            <Fields part={part} entry={open.draft} set={(draft) => setOpen({ ...open, draft })} towns={towns} list={list} />
             <Foot state={state} lack={lack}>
               <button type="button" className="btn main" disabled={!changed || state.busy || lack.length > 0} onClick={keep}>{state.busy ? "Saving…" : open.i === "new" ? `Add the ${part.noun}` : "Save"}</button>
               <button type="button" className="quiet" onClick={() => setOpen(null)}>{changed ? "Cancel" : "Close"}</button>

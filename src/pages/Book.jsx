@@ -6,7 +6,7 @@ import bookCss from "../book/book.css?inline"
 import { layPaper, still, takeUpPen } from "../book/paper"
 import { mountBook } from "../book/engine"
 import { loops } from "../book/nib"
-import { coffees, jobs, linkHref, photoUrl, photos, portraitUrl, profile, projects, shotUrl } from "../content"
+import { bagUrl, coffees, jobs, linkHref, orFull, smallBagUrl, photoUrl, photos, portraitUrl, profile, projects, shotUrl } from "../content"
 import CoffeeMap, { CoffeeNote } from "./CoffeeMap"
 import { PhotoPrint, PhotoSheet } from "./Photos"
 import { Doodle } from "./Pages"
@@ -88,6 +88,27 @@ function Clip({ item, k }) {
 // Inside the front cover: a thing from each section, stuck in, with a slip that counts the rest.
 const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`
 const uniq = (list) => [...new Set(list)]
+// A few of the coffees, for the inside cover and the last page: seven picked afresh on every visit, those with a
+// picture of the bag first, so the book never opens on quite the same stamps twice.
+const best = (() => {
+  const all = coffees.map((c) => [c, Math.random()]).sort((a, b) => !!b[0].photo - !!a[0].photo || a[1] - b[1])
+  return all.slice(0, 7).map(([c]) => c)
+})()
+
+// One of those stamps: as on the Coffee page, the picture of the bag (or the name, on a wash of ink) over the town.
+function FewStamp({ c, lean, drop, tint }) {
+  return (
+    <span className="stamp" style={{ "--lean": `${lean}deg`, "--drop": `${drop}px`, "--tint": tint }}>
+      <span className="perf">
+        <span className={c.photo ? "blank shot" : "blank"}>
+          {c.photo ? <img src={smallBagUrl(c.photo)} onError={orFull(bagUrl(c.photo))} alt="" draggable="false" /> : <b>{c.name}</b>}
+          <i><MapPin weight="regular" size={9} aria-hidden="true" />{c.place}</i>
+        </span>
+      </span>
+    </span>
+  )
+}
+
 function InsideSlip({ sign: Sign, to, children }) {
   return <Link className="inside-slip" to={to}><span className="lie"><Sign weight="fill" size={15} aria-hidden="true" />{children}</span></Link>
 }
@@ -95,7 +116,6 @@ export function Inside() {
   const feature = photos.find((p) => p.featured) || photos[0]
   if (!feature) return null
   const k = Math.min(236 / feature.width, 180 / feature.height)
-  const best = [...coffees].sort((a, b) => b.rating - a.rating).slice(0, 5)
   return (
     <div className="inside">
       <div className="print" style={{ width: Math.round(feature.width * k) + 16, height: Math.round(feature.height * k) + 16 }}>
@@ -115,11 +135,7 @@ export function Inside() {
         <InsideSlip sign={Briefcase} to="/work">{plural(jobs.length, "place")} since {Math.min(...jobs.map((j) => j.from))}</InsideSlip>
       </div>
       {best.length > 0 && <div className="few">
-        {best.map((c, i) => (
-          <span className="stamp" key={c.name + c.place} style={{ "--lean": `${[-5, 3.5, -2, 4.5, -3][i]}deg`, "--drop": `${[2, -4, 5, -1, 3][i]}px`, "--tint": [2, 4, 1, 3, 0][i] }}>
-            <span className="perf"><span className="blank"><b>{c.name}</b><i><MapPin weight="regular" size={9} aria-hidden="true" />{c.place}</i></span></span>
-          </span>
-        ))}
+        {best.map((c, i) => <FewStamp c={c} key={c.name + c.place} lean={[-5, 3.5, -2, 4.5, -3, 2.5, -4][i]} drop={[2, -4, 5, -1, 3, -3, 1][i]} tint={[2, 4, 1, 3, 0, 2, 4][i]} />)}
         <InsideSlip sign={CoffeeBean} to="/coffee">{plural(coffees.length, "coffee")}, {plural(uniq(coffees.map((c) => c.place)).length, "town")}</InsideSlip>
       </div>}
     </div>
@@ -160,11 +176,7 @@ const extra = (title) => (/bookmark/i.test(title) ? (
 ) : /coffee/i.test(title) ? (
   // A few of the real stamps: the best-liked coffees, as they are on the Coffee page.
   <span className="stamps4">
-    {[...coffees].sort((a, b) => b.rating - a.rating).slice(0, 6).map((c, i) => (
-      <span className="stamp" key={c.name + c.place} style={{ "--lean": `${[-4, 3, -2, 4, -3, 2][i]}deg`, "--drop": `${[1, -2, 2, -1, 2, 0][i]}px`, "--tint": [2, 4, 1, 3, 0, 2][i] }}>
-        <span className="perf"><span className="blank"><b>{c.name}</b><i><MapPin weight="regular" size={9} aria-hidden="true" />{c.place}</i></span></span>
-      </span>
-    ))}
+    {best.slice(0, 6).map((c, i) => <FewStamp c={c} key={c.name + c.place} lean={[-4, 3, -2, 4, -3, 2][i]} drop={[1, -2, 2, -1, 2, 0][i]} tint={[2, 4, 1, 3, 0, 2][i]} />)}
   </span>
 ) : null)
 // Entries that share a group are kept in one box, drawn round them in ink.

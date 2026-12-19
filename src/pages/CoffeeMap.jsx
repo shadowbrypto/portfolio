@@ -1,6 +1,27 @@
 import { useEffect, useRef } from "react"
 import { ArrowLeft, ArrowRight, CoffeeBean, MapPin } from "@phosphor-icons/react"
-import { bagUrl, coffees, orFull, smallBagUrl } from "../content"
+import { bagUrl, coffees as listed, orFull, smallBagUrl } from "../content"
+
+// The stamps are stuck in afresh on every visit, in no order, but never two from one roastery side by side or one
+// above the other: on the desk a row holds seven, on a phone the pile is filled two to a column, so a stamp is kept
+// apart from the ones 1, 2, 6, 7 and 8 places before it. If the list makes that impossible, the nearest places
+// are kept apart first.
+const coffees = (() => {
+  const who = (c) => (c.roaster || "").trim().toLowerCase()
+  const shuffled = () => listed.map((c) => [c, Math.random()]).sort((a, b) => a[1] - b[1]).map(([c]) => c)
+  for (const apart of [[1, 2, 6, 7, 8], [1, 2, 7], [1, 7], [1]]) {
+    for (let go = 0; go < 60; go++) {
+      const left = shuffled(), out = []
+      while (left.length) {
+        const k = left.findIndex((c) => !who(c) || apart.every((d) => !out[out.length - d] || who(out[out.length - d]) !== who(c)))
+        if (k < 0) break
+        out.push(left.splice(k, 1)[0])
+      }
+      if (!left.length) return out
+    }
+  }
+  return shuffled()
+})()
 import { BORDERS, LAND_FINE, place } from "../book/world"
 
 // Only the part of the sheet the land is on, so the map is as large as the page allows.
@@ -266,7 +287,7 @@ export function CoffeeNote() {
         </div>
         <div className="facts">
           <p><span className="k ef">Roastery</span><span className="by"></span></p>
-          <p><span className="k ef">From</span><span className="from"></span></p>
+          <p><span className="k ef">Origin</span><span className="from"></span></p>
           <p><span className="k ef">Roast</span><span className="roast"><i data-roast="light">light</i><i data-roast="medium">medium</i><i data-roast="dark">dark</i></span></p>
           <p><span className="k ef">Made as</span><span className="brew"></span></p>
           <p><span className="k ef">Bought at</span><span className="at"><MapPin weight="fill" size={17} aria-hidden="true" /><span className="bought ringed"></span></span></p>
