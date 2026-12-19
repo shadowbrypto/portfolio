@@ -8,6 +8,7 @@ html, body { overscroll-behavior: none; }
 .pad-book { position: absolute; left: 50%; top: var(--y, 5px); width: var(--pw, 480px); height: 1200px; margin: 0 0 0 calc(var(--pw, 480px) / -2); transform-origin: 50% 0; transform: scale(var(--s, 0.6)); perspective: 11000px; perspective-origin: 50% 50%; transition: transform 1100ms var(--turn); --corner: 5px; }
 /* Shut, it is one page tall: it lies in the middle of the screen and moves down as it opens. */
 .pad-book.shut { transform: scale(var(--s, 0.6)) translateY(-300px); }
+.pad-book.shut.back { transform: scale(var(--s, 0.6)) translateY(300px); }
 
 /* A page. The two that lie open are drawn in their places. The pages one turn can bring up (near) are kept drawn
    as well, each on a sheet of its own, a little smaller and under the lower page, which hides them: when one comes
@@ -22,8 +23,6 @@ html, body { overscroll-behavior: none; }
 .pad .face { box-shadow: 0 0 0 0.5px var(--paper-edge), 0 2px 5px rgba(40, 28, 8, 0.42); }
 .pad .pad-book > .cover { display: contents; }
 .pad .face.card { box-shadow: 0 0 0 1px #000, inset 1px 1px 0 rgba(255, 255, 255, 0.1), inset -1px -1px 0 rgba(0, 0, 0, 0.55), 0 2px 5px rgba(40, 28, 8, 0.42); }
-.pad .face.back { top: 600px; border-radius: 0 0 var(--corner) var(--corner); }
-.pad .face.back.near:not(.lies) { transform: scale(0.96); }
 /* The paper rolls into the binding: a soft shade along that edge of each page. */
 .pad .face::before { left: 0; right: 0; width: auto; top: 0; bottom: auto; height: 70px; background: linear-gradient(to bottom, rgba(50, 38, 14, 0.2), rgba(50, 38, 14, 0.05) 22px, transparent); }
 .pad .face.verso::before { top: auto; bottom: 0; background: linear-gradient(to top, rgba(50, 38, 14, 0.2), rgba(50, 38, 14, 0.05) 22px, transparent); }
@@ -56,8 +55,49 @@ html, body { overscroll-behavior: none; }
 
 /* Coffee on a phone: the page is wider than it is on the desk and no taller, so the map keeps to a width that leaves
    room under it, and the stamps lie in two rows however many there are (never a third, which the binding would cut). */
-.pad .worldbox { max-width: 540px; margin-left: auto; margin-right: auto; }
+.pad .worldbox { max-width: 440px; margin-left: auto; margin-right: auto; }
 .pad .stamps.pile { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 59px); justify-content: center; margin-right: 0; }
 /* Filled a column at a time, so the odd ones are the upper row; the lower row starts a little further in. */
 .pad .stamps.pile .stamp:nth-child(n) { --row: 0px; }
 .pad .stamps.pile .stamp:nth-child(even) { --row: 15px; z-index: 1; }
+
+/* Nothing waits under the back cover once it is the lower page's turn to be empty. */
+.pad-book.back .face.near:not(.lies) { visibility: hidden; }
+
+/* On a phone the page is shown at little more than half its size, so what is written on it is written a fifth
+   larger: as large as each page will hold (--m, found for every page when the book is sized: Pad.jsx), and each
+   page is laid out again for a page wider than it is tall. */
+.pad .face.paper > *, .pad .face > .inside { zoom: var(--m, 1.2); }
+/* Inside the cover: the three things lie across the page, from the head on one side to the foot on the other. */
+.pad .inside .print { left: 6%; top: 8%; }
+.pad .inside .print .inside-slip { right: -8px; }
+.pad .inside .note { left: auto; right: 6%; top: 28%; }
+.pad .inside .note .inside-slip { left: auto; right: -12px; bottom: -27px; }
+.pad .inside .few { left: 20%; top: 68%; }
+/* About Me: the slips sit lower, clear of the words and of the bookmark's fold. */
+.pad .gap { text-wrap: pretty; }
+.pad .me + .gap { margin-top: 8px; }
+.pad .me + .gap + .gap { margin-top: 10px; }
+.pad .slips { bottom: 40px; }
+/* Work: the years stand at the end of the role's line, so four places fit. */
+.pad .line { margin-top: 14px; }
+.pad .line li { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: baseline; margin-bottom: 13px; }
+.pad .line .years { grid-area: 1 / 2; }
+.pad .line .role { grid-area: 1 / 1; }
+.pad .line .at, .pad .line .what { grid-column: 1 / 3; }
+/* On the side: two and two, a little smaller than on the desk so that four fit. */
+.pad .clips { gap: 10px 30px; margin-top: 10px; }
+.pad .clip .lie { width: 160px; height: 108px; }
+.pad .clip .row { margin-top: 7px; line-height: 27px; }
+.pad .clip .sum { line-height: 20px; }
+/* Photographs: the prints on the sheet are as large as still leaves every row on the page (--tz, found when the
+   book is sized), so the sheet fills its page whatever the page's height; the words beside them keep their size. */
+.pad .thumb { zoom: var(--tz, 0.86); }
+.pad .thumb .scribble { zoom: calc(1 / var(--tz, 0.86)); }
+/* Coffee: the line under the heading is written beside it, which leaves the map and the stamps their room. */
+.pad .note.one { margin-top: -31px; text-align: right; }
+/* The last page: its boxes sit a little closer. */
+.pad .face h2.sofar-head { margin-top: -8px; padding-bottom: 6px; }
+.pad .sofar { margin-top: 7px; }
+.pad .sofar .boxed { margin-bottom: 6px; padding-bottom: 5px; }
+.pad .sofar li { margin-top: 3px; }

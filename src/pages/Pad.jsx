@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom"
 import paperCss from "../book/paper.css?inline"
 import bookCss from "../book/book.css?inline"
 import padCss from "../book/pad.css?inline"
-import { layPaper } from "../book/paper"
+import { layPaper, takeUpPen } from "../book/paper"
 import { profile } from "../content"
 import { Inside, SoFar } from "./Book"
 import { AboutPage, CoffeeNotePage, CoffeePage, CoverPage, JobsPage, PhotoPage, PrintsPage, SidePage } from "./Pages"
@@ -12,7 +12,7 @@ import { shoot } from "../book/shot"
 // The book on a phone: the same book, turned a quarter so it is bound across the middle of the screen. What is the
 // left-hand page on the desk is the upper page here and the right-hand page is the lower one; a page is lifted by
 // its foot and goes up and over the binding. The pages are the desk book's own, at its size (480 by 600), and the
-// whole of it is scaled to the screen. No pen and no desk: a finger turns pages.
+// whole of it is scaled to the screen. A finger turns pages; the pen is out only while the book is shut.
 //
 // The leaf in the air is one sheet drawn by the graphics chip (book/sheet.js) from a photograph of the page
 // (book/shot.js), so nothing on the page moves or is drawn again while it turns:
@@ -25,26 +25,28 @@ const LEAVES = [
   { recto: <AboutPage marks="foot" />, verso: <JobsPage /> },
   { recto: <SidePage />, verso: <PhotoPage /> },
   { recto: <PrintsPage />, verso: <CoffeePage /> },
-  { recto: <CoffeeNotePage />, verso: <SoFar /> },
+  // As on the desk: a blank opening after the last section, then the last page, then the back cover, which shuts.
+  { recto: <CoffeeNotePage />, verso: null },
+  { recto: null, verso: <SoFar /> },
+  { card: true, recto: null, verso: <div className="label paper"><p className="ef">the end, for now</p><p><button type="button" className="link" data-again="">open it again</button></p></div> },
 ]
 const LAST = LEAVES.length
 // How many leaves are turned when each section lies open, and the address and name of each opening.
 const MARKS = [{ at: 1, label: "About Me", art: "rings" }, { at: 2, label: "Work", art: "petals" }, { at: 3, label: "Photos", art: "cells" }, { at: 4, label: "Coffee", art: "steps" }]
-const PATHS = ["/", "/about", "/work", "/photos", "/coffee", "/coffee"]
-const NAMES = ["", "About Me", "Work", "Photos", "Coffee", "The last page"]
+const PATHS = ["/", "/about", "/work", "/photos", "/coffee", "/coffee", "/coffee", "/coffee"]
+const NAMES = ["", "About Me", "Work", "Photos", "Coffee", "", "The last page", ""]
 
 // The pages are rendered once; after that the book moves them itself and React leaves them alone.
 const Pages = memo(function Pages() {
   // A card page keeps the desk cover's own wear: it is found by its place in a cover, so each has one round it.
   const face = (leaf, i, side) => {
-    const el = <div key={side + i} {...{ [`data-${side}`]: i }} className={`face ${side} ${leaf.card ? "card" : "paper"}`}>{leaf[side]}</div>
-    return leaf.card ? <div key={side + i} className="cover">{el}</div> : el
+    const el = <div key={side + i} {...{ [`data-${side}`]: i }} data-hand="" className={`face ${side} ${leaf.card ? "card" : "paper"}`}>{leaf[side]}</div>
+    return leaf.card ? <div key={side + i} className={i ? "cover rear" : "cover"}>{el}</div> : el
   }
   return (
     <>
       {LEAVES.map((leaf, i) => face(leaf, i, "recto"))}
       {LEAVES.map((leaf, i) => face(leaf, i, "verso"))}
-      <div className="cover rear"><div data-recto={LAST} className="face verso card back"></div></div>
     </>
   )
 })
@@ -61,7 +63,7 @@ const Marks = memo(function Marks() {
   return (
     <nav className="pad-marks" aria-label="Sections">
       {MARKS.map((m, k) => (
-        <div key={m.at} className="pad-mark" data-at={m.at} style={{ "--k": k }}>
+        <div key={m.at} className="pad-mark" data-hand="" data-at={m.at} style={{ "--k": k }}>
           <button type="button" className="mark" data-art={m.art} aria-label={`Open at ${m.label}`}><span><i></i><b>{m.label}</b></span></button>
         </div>
       ))}
@@ -80,7 +82,10 @@ export default function Pad() {
 
   useEffect(() => {
     const el = book.current, host = pad.current
+    document.documentElement.dataset.pad = "shut"
+    takeUpPen()
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+    let relaid = false
     let gl = null, at = 0, turns = [], raf = 0, last = 0, round = 0, waiting = 0, gone = false
 
     const face = (side, i) => el.querySelector(`[data-${side}="${i}"]`)
@@ -94,7 +99,11 @@ export default function Pad() {
       for (let i = at; i < LAST; i++) if (!inAir(i)) { bottom = i; break }
       el.querySelectorAll("[data-recto]").forEach((f) => f.classList.toggle("lies", +f.dataset.recto === bottom))
       el.querySelectorAll("[data-verso]").forEach((f) => f.classList.toggle("lies", +f.dataset.verso === top))
-      el.classList.toggle("shut", top === -1 && bottom === 0)
+      // Shut at either end it is one page tall and lies in the middle of the screen, with the desk round it: there
+      // the pen and its slip are out. Open, the screen is the book and nothing else.
+      const shut = top === -1 || bottom === LAST
+      el.classList.toggle("shut", shut); el.classList.toggle("back", bottom === LAST)
+      document.documentElement.dataset.pad = shut ? "shut" : "open"
       // A bookmark is part of its leaf: at the foot while the leaf is unturned, past the head once it is turned,
       // and on the sheet (not here) while the leaf is in the air.
       el.querySelectorAll(".pad-mark").forEach((m) => {
@@ -155,6 +164,7 @@ export default function Pad() {
         sh.on = false
         pool.set(i, sh)
       }
+      if (!relaid) { relaid = true; setTimeout(relay, 60) }
     }
 
     const kick = () => { if (!raf) raf = requestAnimationFrame(frame) }
@@ -241,22 +251,63 @@ export default function Pad() {
       say(); kick()
     }
 
+    // Safari measures an enlarged thing in its own enlarged pixels; other browsers measure it as it is seen.
+    const probe = document.createElement("div")
+    probe.style.cssText = "position: absolute; width: 10px; height: 10px; zoom: 2; visibility: hidden"
+    el.append(probe)
+    const own = probe.getBoundingClientRect().width < 15 * (el.getBoundingClientRect().width / el.offsetWidth)
+    probe.remove()
     const fit = () => {
       const w = host.clientWidth, h = host.clientHeight, k = Math.min((w - 8) / 480, (h - 8) / 1300), pw = Math.max(480, Math.min(780, (w - 8) / k))
       el.style.setProperty("--s", k.toFixed(4)); el.style.setProperty("--pw", `${pw.toFixed(1)}px`)
+      // What is written on a page is written as large as the page will hold: each page is tried from large to
+      // small until everything on it is inside its edges, nothing is under the slips at its foot and the line
+      // beside a heading is clear of the heading. So a page is full whatever the screen's shape.
+      el.style.setProperty("--m", Math.max(0.8, Math.min(1.3, pw / 600)).toFixed(4))
+      const words = (node) => { const r = document.createRange(); r.selectNodeContents(node); return r.getBoundingClientRect() }
+      for (const page of el.querySelectorAll(".face.paper")) {
+        if (!page.firstElementChild || page.querySelector(".prints")) continue
+        for (let m = 1.5; m >= 0.8; m -= 0.05) {
+          page.style.setProperty("--m", m.toFixed(2))
+          const box = page.getBoundingClientRect(), right = box.right - box.width * 0.02, foot = box.bottom - box.height * 0.045
+          let fits = true
+          for (const part of page.querySelectorAll("*")) {
+            if (part.closest(".full, .tape, svg, [hidden]")) continue
+            const r = part.getBoundingClientRect(), f = own ? m : 1
+            if (r.width && (r.right * f > right || r.bottom * f > foot)) { fits = false; break }
+          }
+          const slips = page.querySelector(".slips"), beside = page.querySelector(".note.one")
+          if (fits && slips && slips.previousElementSibling.getBoundingClientRect().bottom > slips.getBoundingClientRect().top - box.height * 0.02 / (own ? m : 1)) fits = false
+          if (fits && beside && words(beside).left < words(page.querySelector("h2")).right + box.width * 0.03) fits = false
+          if (fits) break
+        }
+      }
       // Room for a bookmark past the head and past the foot.
       el.style.setProperty("--y", `${(Math.max(4, (h - 1300 * k) / 2) + 50 * k).toFixed(1)}px`)
+      // The sheet of prints fills its page: the prints are as large as still leaves every row on it, clear of the
+      // bookmark's fold.
+      const sheet = el.querySelector(".prints"), page = sheet?.closest(".face")
+      if (sheet) for (let z = 1.5; z >= 0.6; z -= 0.05) {
+        el.style.setProperty("--tz", z.toFixed(2))
+        if (sheet.getBoundingClientRect().height * (own ? parseFloat(el.style.getPropertyValue("--m")) : 1) <= page.getBoundingClientRect().height * 0.83) break
+      }
     }
     fit()
     let sized = 0
     const ro = new ResizeObserver(() => { fit(); clearTimeout(sized); sized = setTimeout(() => { shots.clear(); empty(); if (!turns.length) warm() }, 300) })
     ro.observe(host)
+    // The pages are measured again once the hand they are written in has arrived: it is wider than what stands in for it.
+    document.fonts?.ready.then(() => { if (gone) return; fit(); shots.clear(); empty(); if (!turns.length) warm() })
     // The address names the opening the book starts at.
     at = Math.max(0, PATHS.indexOf(path.current))
     lay(); say(); warm()
     api.current = { go, at: () => at }
+    // Safari can leave a bookmark's drawing unpainted when the drawing, or the sheet of glass over the book, arrives
+    // after the page: the drawings are laid on again once each has come.
+    function relay() { if (!gone) el.querySelectorAll(".pad-mark .mark i").forEach((i) => { i.style.backgroundImage = "none"; void i.offsetWidth; i.style.backgroundImage = "" }) }
+    Promise.all(MARKS.map((m) => { const d = new Image(); d.src = `/paper/bookmark-${m.art}.webp`; return d.decode().catch(() => {}) })).then(relay)
     // The sheet (and three.js with it) is fetched apart from the page, so the book is there to read first.
-    if (!still) import("../book/sheet").then((m) => { if (gone) return; gl = m.createSheets(el, host); warm() }).catch(() => { if (!gone) setPlain(true) })
+    if (!still) import("../book/sheet").then((m) => { if (gone) return; gl = m.createSheets(el, host); warm(); setTimeout(relay, 400); setTimeout(relay, 2000) }).catch(() => { if (!gone) setPlain(true) })
     // A page that changed is photographed again, and so are they all when the book changes size.
     const changedPage = (e) => {
       const f = e.target.closest?.(".face")
@@ -299,6 +350,8 @@ export default function Pad() {
       const page = e.target.closest(".face"), free = page && !e.target.closest(USED)
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, T: null, drag: !e.target.closest(".worldbox, .pad-mark"), free, forward: page ? page.dataset.recto !== undefined : true }
       stopHold()
+      // Round the shut book is the desk, and a finger on the desk is the pen.
+      if (!page && !e.target.closest(".pad-mark") && el.classList.contains("shut")) { press = null; return }
       if (!free) return
       hold = { forward: press.forward, count: 0, fired: false, timer: setTimeout(again, 260) }
       take(e, press.forward)
@@ -370,6 +423,7 @@ export default function Pad() {
       if (e.timeStamp - swallow < 400) { e.preventDefault(); e.stopPropagation(); return }
       const mark = e.target.closest(".pad-mark")
       if (mark) return go(+mark.dataset.at)
+      if (e.target.closest("[data-again]")) return go(1)
       const page = e.target.closest(".face")
       if (!page || e.target.closest(USED)) return
       go(at + (page.dataset.recto !== undefined ? 1 : -1))
@@ -388,6 +442,7 @@ export default function Pad() {
 
     return () => {
       gone = true
+      delete document.documentElement.dataset.pad
       cancelAnimationFrame(raf); stopHold(); ro.disconnect(); clearTimeout(sized); empty()
       el.removeEventListener("pagechange", changedPage)
       el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up)

@@ -38,6 +38,8 @@ const PAGE = "nib-ink:site"
 // Where a press means something else: a control, a page that turns, or words someone may want to select.
 function busy(target, x, y) {
   if (!target.closest) return true
+  // On a phone the open book fills the screen: there is no desk to write on until it is shut again.
+  if (document.documentElement.dataset.pad === "open") return true
   if (target.closest("[data-ink]")) return false
   if (target.closest("[data-hand], a, button, input, select, textarea, summary, label, [role=button], nav, .face, .card, .pentest, img")) return true
   for (const node of target.childNodes) {
@@ -132,10 +134,13 @@ export function startCursor() {
   const at = { x: -999, y: -999, vx: 0, vy: 0, t: 0, down: false, over: false, seen: false }
   // Ink on the page. Points are [x from the middle of the window, y down the page, width].
   // It stays where it was written and is kept for the next visit.
+  // On a phone the desk is clean at every visit: nothing is brought back and nothing is kept.
+  const phone = "pad" in document.documentElement.dataset
   let marks = []
-  try { marks = JSON.parse(localStorage.getItem(PAGE) || "[]").map((m) => ({ ...m, start: -1e6, end: -1e6 })) } catch {}
+  if (!phone) try { marks = JSON.parse(localStorage.getItem(PAGE) || "[]").map((m) => ({ ...m, start: -1e6, end: -1e6 })) } catch {}
   // The last 300 marks are kept; if that is more than the browser will hold, the oldest go first.
   const keep = () => {
+    if (phone) return
     for (let n = 300; n >= 1; n = Math.floor(n / 2)) {
       try { localStorage.setItem(PAGE, JSON.stringify(marks.slice(-n).map(({ c, w, points, h, h0, pools }) => ({ c, w, points, h, h0, pools: pools?.map(({ i, h }) => ({ i, h: Math.round(h) })) })))); return } catch {}
     }
@@ -592,6 +597,12 @@ export function startCursor() {
       clip-path: polygon(0 5%, 3% 0, 30% 3%, 62% 0, 97% 2%, 100% 34%, 98% 66%, 100% 97%, 71% 100%, 38% 96%, 4% 100%, 0 70%, 2% 38%); }
     .deskhint b { display: block; color: var(--blue); font-weight: var(--nib-b); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
     @media (max-width: 899px) { .deskhint { left: 8px; top: 8px; scale: 0.7; width: 236px; padding-right: 10px; } }
+    /* On a phone the open book is the whole screen: the note, the slip and the ink on the desk go, and come back
+       when the book is shut. */
+    .pentest, .deskhint { transition: opacity 260ms, visibility 260ms, rotate 300ms var(--settle), translate 300ms var(--settle); }
+    .nib-ink { transition: opacity 260ms; }
+    html[data-pad="open"] .pentest, html[data-pad="open"] .deskhint { opacity: 0; visibility: hidden; pointer-events: none; }
+    html[data-pad="open"] .nib-ink { opacity: 0; }
     html, body { touch-action: pinch-zoom; }`
   const hint = document.createElement("aside")
   hint.className = "deskhint paper"

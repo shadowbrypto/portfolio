@@ -45,7 +45,7 @@ export async function shoot(face, k = 2, mark = null) {
   const pad = document.createElement("div"), shell = document.createElement("div")
   pad.className = "pad"; shell.className = "pad-book"
   const upper = face.dataset.verso !== undefined
-  shell.style.cssText = `--pw: ${pw}px; width: ${pw}px; --corner: 5px; --room: ${upper ? ROOM : 0}px`
+  shell.style.cssText = `--pw: ${pw}px; width: ${pw}px; --corner: 5px; --room: ${upper ? ROOM : 0}px; --m: ${book.style.getPropertyValue("--m") || 1}`
   const copy = face.cloneNode(true)
   copy.classList.remove("near"); copy.classList.add("lies")
   copy.inert = false
