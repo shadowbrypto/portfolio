@@ -114,14 +114,14 @@ export function Inside() {
         </span>
         <InsideSlip sign={Briefcase} to="/work">{plural(jobs.length, "place")} since {Math.min(...jobs.map((j) => j.from))}</InsideSlip>
       </div>
-      <div className="few">
+      {best.length > 0 && <div className="few">
         {best.map((c, i) => (
           <span className="stamp" key={c.name + c.place} style={{ "--lean": `${[-5, 3.5, -2, 4.5, -3][i]}deg`, "--drop": `${[2, -4, 5, -1, 3][i]}px`, "--tint": [2, 4, 1, 3, 0][i] }}>
             <span className="perf"><span className="blank"><b>{c.name}</b><i><MapPin weight="regular" size={9} aria-hidden="true" />{c.place}</i></span></span>
           </span>
         ))}
         <InsideSlip sign={CoffeeBean} to="/coffee">{plural(coffees.length, "coffee")}, {plural(uniq(coffees.map((c) => c.place)).length, "town")}</InsideSlip>
-      </div>
+      </div>}
     </div>
   )
 }

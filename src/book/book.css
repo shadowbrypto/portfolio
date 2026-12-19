@@ -528,3 +528,7 @@
 .face h2 .doodle.beans svg:nth-child(1) { left: 0; bottom: 0; rotate: -20deg; }
 .face h2 .doodle.beans svg:nth-child(2) { left: 19px; bottom: -1px; rotate: 35deg; }
 .face h2 .doodle.beans svg:nth-child(3) { left: 9px; bottom: 15px; rotate: -55deg; }
+/* Before the first coffee is stuck in, the facing page only says so. */
+.coffee-note.none { height: auto; }
+.coffee-note.none .pager, .coffee-note.none .one { display: none; }
+.coffee-note.none .name { color: var(--black-light); font-weight: var(--nib-m); }

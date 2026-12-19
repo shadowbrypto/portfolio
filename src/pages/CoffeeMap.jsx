@@ -95,6 +95,8 @@ export default function CoffeeMap() {
       stamps.forEach((s, i) => s.classList.toggle("lit", what.coffee === i || (what.town != null && TOWNS[what.town].coffees.includes(i))))
       dots.forEach((d, i) => d.classList.toggle("here", what.town === i || (what.coffee != null && townOf(what.coffee) === i)))
       const to = note()
+      // No coffee yet: the facing page says so and shows nothing else.
+      if (to && !coffees.length) { to.classList.add("none"); to.querySelector(".name").textContent = "No beans stuck in yet"; return }
       if (!to || same) return
       const $ = (q) => to.querySelector(q)
       // A town shows the coffee bought there in full (the first, where there were several: the arrows go on from it).
@@ -185,6 +187,7 @@ export default function CoffeeMap() {
       const b = e.target.closest(".pager button")
       if (!b) return
       const at = shown?.coffee ?? (shown?.town != null ? TOWNS[shown.town].coffees[0] : 0)
+      if (!coffees.length) return
       kept = { coffee: (at + (b.classList.contains("next") ? 1 : coffees.length - 1)) % coffees.length }
       show(kept)
     }
