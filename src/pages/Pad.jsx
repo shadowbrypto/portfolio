@@ -96,81 +96,102 @@ export default function Pad() {
 
   // One leaf goes over. It is cut across into strips, each hinged on the one before, so the page bends as paper
   // does: lifted by its far edge, which leads, while the part by the binding follows. Each strip holds a copy of
-  // the page's front and, behind it, of its back, and is no larger than itself (a strip-wide box that hides the
-  // rest of the copy), so a phone holds twelve slivers and not twenty-four pages.
-  // The strips of one leaf, made ahead of the turn: copying a page fourteen times over is the slow part on a phone,
-  // so the leaves that can be turned next (the one ahead and the one behind) are cut while the book lies still, and
-  // a turn starts at once. They wait out of sight, and are cut again when a page changes what it shows.
-  const cut = (i) => {
+  // the page's front and, behind it, of its back, and is no larger than itself.
+  //
+  // A phone is slow at three things, and a turn does none of them while it runs:
+  // - copying pages: the leaf ahead and the leaf behind are cut while the book lies still, and lie ready, already
+  //   drawn, under the open pages;
+  // - drawing: nothing is painted during a turn. Strips only turn and their shades only fade, which the browser
+  //   does with the pictures it already has;
+  // - script: the whole turn is worked out beforehand and handed to the browser as animations, so it runs at the
+  //   screen's own rate whatever the page's script is doing.
+  const cut = (i, forward) => {
     const el = book.current, front = el.querySelector(`[data-recto="${i}"]`), back = el.querySelector(`[data-verso="${i}"]`)
-    const sh = PAGE / STRIPS, flip = document.createElement("div"), strips = []
-    flip.className = "flip waits"
+    const sh = PAGE / STRIPS, flip = document.createElement("div"), fold = document.createElement("div"), strips = []
+    flip.className = "flip"
+    fold.className = "fold"
+    flip.append(fold)
     let parent = flip
     for (let k = 0; k < STRIPS; k++) {
-      const st = document.createElement("div"), shades = []
+      const st = document.createElement("div"), shades = [], sides = []
       st.className = "strip"
       st.style.top = `${k ? sh : 0}px`
+      // Where it waits: lying on the page it will leave.
+      if (!k && !forward) st.style.transform = "rotateX(180deg)"
       for (const [side, src, y] of [["front", front, -k * sh], ["back", back, -(PAGE - (k + 1) * sh)]]) {
         const w = document.createElement("div"), copy = src.cloneNode(true), shade = document.createElement("div")
         w.className = `w ${side}${src.parentElement.classList.contains("cover") ? " cover" : ""}`
-        copy.classList.remove("lies"); copy.classList.add("copy"); copy.style.top = `${y}px`
+        copy.classList.remove("lies", "near"); copy.classList.add("copy"); copy.style.top = `${y}px`
         copy.removeAttribute("data-recto"); copy.removeAttribute("data-verso")
         shade.className = "shade"
-        w.append(copy, shade); st.append(w); shades.push(shade)
+        // Which side of a strip faces the eye is said outright (Safari does not reliably hide the back of a sheet).
+        if ((side === "back") === forward) w.style.opacity = 0
+        w.append(copy, shade); st.append(w); shades.push(shade); sides.push(w)
       }
-      parent.append(st); parent = st; strips.push({ st, shades })
+      parent.append(st); parent = st; strips.push({ st, shades, sides })
     }
     el.append(flip)
-    return { flip, strips, card: front.classList.contains("card") }
+    return { flip, fold, strips, forward, card: front.classList.contains("card") }
   }
   const drop = () => { clearTimeout(idle.current); ready.current.forEach((c) => c.flip.remove()); ready.current.clear() }
+  // The pages a single turn can bring up are kept drawn, small, under the lower page; the rest are not drawn at all.
+  const near = (t) => {
+    const el = book.current
+    el.querySelectorAll("[data-recto]").forEach((f) => f.classList.toggle("near", [t - 1, t, t + 1].includes(+f.dataset.recto)))
+    el.querySelectorAll("[data-verso]").forEach((f) => f.classList.toggle("near", [t - 2, t - 1, t].includes(+f.dataset.verso)))
+  }
   const prepare = () => {
     clearTimeout(idle.current)
     idle.current = setTimeout(() => {
-      if (busy.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return
-      const t = at.current, wanted = [t, t - 1].filter((i) => i >= 0 && i < LAST)
+      if (busy.current) return
+      const t = at.current
+      near(t)
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
+      const wanted = [t, t - 1].filter((i) => i >= 0 && i < LAST)
       ready.current.forEach((c, i) => { if (!wanted.includes(i)) { c.flip.remove(); ready.current.delete(i) } })
       // One at a time, so cutting never holds a finger up.
       const next = wanted.find((i) => !ready.current.has(i))
       if (next === undefined) return
-      ready.current.set(next, cut(next))
+      ready.current.set(next, cut(next, next === t))
       prepare()
-    }, 260)
+    }, 220)
   }
 
-  const turnLeaf = (i, forward, dur, quick, delay, cast) => new Promise((done) => {
-    const el = book.current
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done(null)
-    const made = ready.current.get(i) || cut(i)
+  const SAMPLES = 36
+  const turnLeaf = (i, forward, dur, quick, delay) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return null
+    let made = ready.current.get(i)
     ready.current.delete(i)
-    const { flip, strips } = made, lag = made.card ? 0.05 : quick ? 0.26 : 0.3
-    flip.classList.remove("waits")
-    // The clock starts once the strips have been drawn the first time, so a slow first frame is not a jump.
-    let from = 0, drawn = 0
-    const frame = (now) => {
-      if (drawn < 2) { drawn++; from = now + delay }
-      const p = unit((now - from) / dur)
+    if (made && made.forward !== forward) { made.flip.remove(); made = null }
+    made ||= cut(i, forward)
+    const { flip, fold, strips } = made, lag = made.card ? 0.05 : quick ? 0.26 : 0.3
+    const timing = { duration: dur, delay, fill: "both", easing: "linear" }
+    const turns = strips.map(() => []), fronts = strips.map(() => []), backs = strips.map(() => []), faces = strips.map(() => []), folds = []
+    let over = 0.5
+    for (let j = 0; j <= SAMPLES; j++) {
+      const p = j / SAMPLES
       let before = 0
-      strips.forEach(({ st, shades }, k) => {
-        const a0 = angle(k / STRIPS, p, lag, forward), a1 = angle((k + 1) / STRIPS, p, lag, forward), a = (a0 + a1) / 2
-        st.style.transform = `rotateX(${(a - before).toFixed(3)}deg)`
+      for (let k = 0; k < STRIPS; k++) {
+        const a = (angle(k / STRIPS, p, lag, forward) + angle((k + 1) / STRIPS, p, lag, forward)) / 2
+        turns[k].push({ transform: `rotateX(${(a - before).toFixed(3)}deg)` })
+        fronts[k].push({ opacity: dark(a, false) }); backs[k].push({ opacity: dark(a, true) }); faces[k].push(a < 90)
         before = a
-        // In a riffle the leaves lie in their piles: on the lower pile the earlier leaf is on top, on the upper the later.
-        if (k === STRIPS - 1) flip.style.zIndex = a > 90 ? 40 + i : 40 - i
-        shades[0].style.setProperty("--a0", dark(a0, false)); shades[0].style.setProperty("--a1", dark(a1, false))
-        shades[1].style.setProperty("--a0", dark(a1, true)); shades[1].style.setProperty("--a1", dark(a0, true))
-      })
-      // The shadow it throws: first on the page it leaves, then on the one it comes down on.
-      const lean = forward ? p : 1 - p
-      cast[i] = [Math.sin(Math.PI * unit(lean * 1.7)) * 0.7, Math.sin(Math.PI * unit((lean - 0.42) * 1.7)) * 0.7]
-      const all = Object.values(cast)
-      el.style.setProperty("--below", Math.max(...all.map((c) => c[0])).toFixed(3))
-      el.style.setProperty("--above", Math.max(...all.map((c) => c[1])).toFixed(3))
-      if (p < 1) requestAnimationFrame(frame)
-      else done(flip)
+      }
+      if (j && (before > 90) !== (forward ? false : true) && over === 0.5) over = p
+      folds.push({ opacity: (Math.sin(Math.PI * p) * 0.8).toFixed(3) })
     }
-    requestAnimationFrame(frame)
-  })
+    const anims = []
+    strips.forEach(({ st, shades, sides }, k) => {
+      anims.push(st.animate(turns[k], timing), shades[0].animate(fronts[k], timing), shades[1].animate(backs[k], timing))
+      // The side that faces the eye changes at once as the strip passes upright, where it is seen edge on.
+      anims.push(sides[0].animate(faces[k].map((f) => ({ opacity: f ? 1 : 0, easing: "steps(1, jump-end)" })), timing), sides[1].animate(faces[k].map((f) => ({ opacity: f ? 0 : 1, easing: "steps(1, jump-end)" })), timing))
+    })
+    anims.push(fold.animate(folds, timing))
+    // In a riffle the leaves lie in their piles: on the lower pile the earlier leaf is on top, on the upper the later.
+    flip.style.zIndex = forward ? 40 - i : 40 + i
+    const swap = setTimeout(() => { flip.style.zIndex = forward ? 40 + i : 40 - i }, delay + dur * over)
+    return { flip, dur, delay, done: anims[0].finished.catch(() => {}).then(() => clearTimeout(swap)) }
+  }
 
   // Open the book with `to` leaves turned. Several leaves riffle as on the desk: each sets off a moment after the
   // one before and they are in the air together, not one waiting for the other.
@@ -178,21 +199,30 @@ export default function Pad() {
     to = clamp(to, 0, LAST)
     if (busy.current) { want.current = to; return }
     busy.current = true
+    clearTimeout(idle.current)
     while (to !== at.current) {
       const t = at.current, forward = to > t, el = book.current
       const leaves = forward ? Array.from({ length: to - t }, (_, k) => t + k) : Array.from({ length: t - to }, (_, k) => t - 1 - k)
-      const quick = leaves.length > 1, cast = {}
+      const quick = leaves.length > 1
       if (forward && t === 0) el.classList.remove("shut")
       // Under the leaves in the air: the page they leave behind and the page they are going to cover.
       lay(Math.min(t, to) - 1, Math.max(t, to))
-      el.classList.add("turning")
-      const flips = await Promise.all(leaves.map((i, k) => turnLeaf(i, forward, LEAVES[i].card ? 1450 : quick ? 820 : 1150, quick, k * 150, cast)))
+      const flips = leaves.map((i, k) => turnLeaf(i, forward, LEAVES[i].card ? 1450 : quick ? 820 : 1150, quick, k * 150)).filter(Boolean)
+      // The shadow the leaves throw: first on the page they leave, then on the one they come down on.
+      const total = Math.max(0, ...flips.map((f) => f.dur + f.delay)), below = [], above = []
+      for (let j = 0; flips.length && j <= 48; j++) {
+        const leans = flips.map((f) => { const p = unit(((j / 48) * total - f.delay) / f.dur); return forward ? p : 1 - p })
+        below.push({ opacity: Math.max(...leans.map((l) => Math.sin(Math.PI * unit(l * 1.7)) * 0.7)).toFixed(3) })
+        above.push({ opacity: Math.max(...leans.map((l) => Math.sin(Math.PI * unit((l - 0.42) * 1.7)) * 0.7)).toFixed(3) })
+      }
+      const casts = flips.length ? [el.querySelector(".cast.below").animate(below, { duration: total, fill: "both" }), el.querySelector(".cast.above").animate(above, { duration: total, fill: "both" })] : []
+      await Promise.all(flips.map((f) => f.done))
       settle(to)
       // The page that now lies there is already drawn under the leaf: the leaf is taken away a frame later, so there
       // is never a moment with neither.
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))
-      flips.forEach((f) => f && f.remove())
-      el.classList.remove("turning")
+      flips.forEach((f) => f.flip.remove())
+      casts.forEach((c) => c.cancel())
       if (want.current !== null) { to = want.current; want.current = null }
     }
     busy.current = false
@@ -217,6 +247,7 @@ export default function Pad() {
     ro.observe(pad)
     const start = PATHS.indexOf(path.current)
     settle(start > 0 ? start : 0)
+    near(at.current)
     prepare()
     const changed = () => { if (!busy.current) { drop(); prepare() } }
     el.addEventListener("pagechange", changed)

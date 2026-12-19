@@ -5,23 +5,25 @@
 html, body { overscroll-behavior: none; }
 .pad { position: fixed; inset: 0; overflow: hidden; touch-action: pinch-zoom; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 .pad-fit { position: relative; width: 100%; height: 100%; }
-.pad-book { position: absolute; left: 50%; top: var(--y, 5px); width: var(--pw, 480px); height: 1200px; margin: 0 0 0 calc(var(--pw, 480px) / -2); transform-origin: 50% 0; transform: scale(var(--s, 0.6)); perspective: 11000px; perspective-origin: 50% 50%; transition: transform 1100ms var(--turn); --corner: 5px; --below: 0; --above: 0; }
+.pad-book { position: absolute; left: 50%; top: var(--y, 5px); width: var(--pw, 480px); height: 1200px; margin: 0 0 0 calc(var(--pw, 480px) / -2); transform-origin: 50% 0; transform: scale(var(--s, 0.6)); perspective: 11000px; perspective-origin: 50% 50%; transition: transform 1100ms var(--turn); --corner: 5px; }
 /* Shut, it is one page tall: it lies in the middle of the screen and moves down as it opens. */
 .pad-book.shut { transform: scale(var(--s, 0.6)) translateY(-300px); }
 
-/* A page. Every page stays drawn, so opening at one costs nothing: the two that lie open are on top, in their
-   places, and the rest wait under the lower one, which always covers them. */
-.pad .face { inset: auto; left: 0; top: 600px; width: var(--pw, 480px); height: 600px; padding: 32px 38px 30px; z-index: 1; pointer-events: none; cursor: auto; backface-visibility: visible; -webkit-backface-visibility: visible; border-radius: 0 0 var(--corner) var(--corner); }
-.pad .face { transform: none; }
-.pad .face.verso { border-radius: var(--corner) var(--corner) 0 0; }
-.pad .face.verso.lies { top: 0; }
-.pad .face:not(.lies) { border-radius: var(--corner); box-shadow: none; }
+/* A page. The two that lie open are drawn in their places. The pages one turn can bring up (near) are kept drawn
+   as well, each on a sheet of its own, a little smaller and under the lower page, which hides them: when one comes
+   to lie it is only moved, never drawn again. The rest are not drawn. */
+.pad .face { inset: auto; left: 0; top: 600px; width: var(--pw, 480px); height: 600px; padding: 32px 38px 30px; z-index: 1; visibility: hidden; pointer-events: none; cursor: auto; transform: none; backface-visibility: visible; -webkit-backface-visibility: visible; border-radius: 0 0 var(--corner) var(--corner); }
+.pad .face.verso { top: 0; border-radius: var(--corner) var(--corner) 0 0; }
+.pad .face.near, .pad .face.lies { visibility: visible; will-change: transform; }
+.pad .face.near:not(.lies) { transform: scale(0.96); }
+.pad .face.verso.near:not(.lies) { transform: translateY(600px) scale(0.96); }
 .pad .face.lies { z-index: 5; pointer-events: auto; }
 .pad .face a, .pad .face button { cursor: pointer; }
-.pad .face.lies { box-shadow: 0 0 0 0.5px var(--paper-edge), 0 2px 5px rgba(40, 28, 8, 0.42); }
+.pad .face { box-shadow: 0 0 0 0.5px var(--paper-edge), 0 2px 5px rgba(40, 28, 8, 0.42); }
 .pad .pad-book > .cover { display: contents; }
-.pad .face.card.lies { box-shadow: 0 0 0 1px #000, inset 1px 1px 0 rgba(255, 255, 255, 0.1), inset -1px -1px 0 rgba(0, 0, 0, 0.55), 0 2px 5px rgba(40, 28, 8, 0.42); }
-.pad .face.back, .pad .face.back.lies { top: 600px; border-radius: 0 0 var(--corner) var(--corner); }
+.pad .face.card { box-shadow: 0 0 0 1px #000, inset 1px 1px 0 rgba(255, 255, 255, 0.1), inset -1px -1px 0 rgba(0, 0, 0, 0.55), 0 2px 5px rgba(40, 28, 8, 0.42); }
+.pad .face.back { top: 600px; border-radius: 0 0 var(--corner) var(--corner); }
+.pad .face.back.near:not(.lies) { transform: scale(0.96); }
 /* The paper rolls into the binding: a soft shade along that edge of each page. */
 .pad .face::before { left: 0; right: 0; width: auto; top: 0; bottom: auto; height: 70px; background: linear-gradient(to bottom, rgba(50, 38, 14, 0.2), rgba(50, 38, 14, 0.05) 22px, transparent); }
 .pad .face.verso::before { top: auto; bottom: 0; background: linear-gradient(to top, rgba(50, 38, 14, 0.2), rgba(50, 38, 14, 0.05) 22px, transparent); }
@@ -30,23 +32,24 @@ html, body { overscroll-behavior: none; }
 .pad .foot { display: none; }
 
 /* The turning leaf: strips hinged one on the next, the first on the binding. */
-.pad .flip { position: absolute; left: 0; top: 600px; width: var(--pw, 480px); height: 0; z-index: 8; transform-style: preserve-3d; }
+.pad .flip { position: absolute; left: 0; top: 600px; width: var(--pw, 480px); height: 0; z-index: 2; transform-style: preserve-3d; }
 .pad .strip { position: absolute; left: 0; width: var(--pw, 480px); height: 43.5px; transform-origin: 50% 0; transform-style: preserve-3d; will-change: transform; }
 .pad .w { position: absolute; left: 0; top: 0; width: var(--pw, 480px); height: 43.5px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .pad .w.back { transform: rotateX(180deg); }
-.pad .w > .face.copy { border-radius: 0; z-index: auto; }
-.pad .flip.waits { visibility: hidden; }
+.pad .w > .face.copy { border-radius: 0; z-index: auto; visibility: visible; transform: none; will-change: auto; box-shadow: none; }
 .pad .w > .face.copy::before { display: none; }
+/* Safari hides the back of each sheet it draws separately, not of what is on it: the copy and the shade are told too. */
+.pad .w > .face.copy, .pad .w > .shade { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 /* Tipped away from the lamp a strip darkens; its back, coming over, is in the page's own shadow until it lies. */
-.pad .w .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(36, 26, 8, var(--a0, 0)), rgba(36, 26, 8, var(--a1, 0))); }
+.pad .w .shade { position: absolute; inset: 0; pointer-events: none; background: rgb(36, 26, 8); opacity: 0; will-change: opacity; }
 /* What the leaf in the air does to the pages under it: its shadow falls on the one it is coming down on. */
-.pad .cast { position: absolute; left: 0; width: var(--pw, 480px); height: 600px; z-index: 6; pointer-events: none; opacity: 0; }
+.pad .cast { position: absolute; left: 0; width: var(--pw, 480px); height: 600px; z-index: 6; pointer-events: none; opacity: 0; will-change: opacity; }
 /* The eye is far above the book: a page in the air must stay the width of the book it is bound into. Seen from
    close it swells past the book's sides as it rises and looks like a loose sheet. */
 /* Where the leaf leaves the binding, the fold is in its own shadow while the leaf is in the air. */
-.pad .flip::before { content: ""; position: absolute; left: 0; top: -7px; width: var(--pw, 480px); height: 14px; background: linear-gradient(to bottom, transparent, rgba(40, 28, 8, 0.34) 50%, transparent); opacity: calc(var(--below) + var(--above)); pointer-events: none; }
-.pad .turning .cast.below { top: 600px; border-radius: 0 0 var(--corner) var(--corner); background: linear-gradient(to bottom, rgba(40, 28, 8, 0.55), rgba(40, 28, 8, 0.3) 30%, rgba(40, 28, 8, 0.14)); opacity: var(--below); }
-.pad .turning .cast.above { top: 0; border-radius: var(--corner) var(--corner) 0 0; background: linear-gradient(to top, rgba(40, 28, 8, 0.55), rgba(40, 28, 8, 0.3) 30%, rgba(40, 28, 8, 0.14)); opacity: var(--above); }
+.pad .flip .fold { position: absolute; left: 0; top: -7px; width: var(--pw, 480px); height: 14px; background: linear-gradient(to bottom, transparent, rgba(40, 28, 8, 0.34) 50%, transparent); opacity: 0; will-change: opacity; pointer-events: none; }
+.pad .cast.below { top: 600px; border-radius: 0 0 var(--corner) var(--corner); background: linear-gradient(to bottom, rgba(40, 28, 8, 0.55), rgba(40, 28, 8, 0.3) 30%, rgba(40, 28, 8, 0.14)); }
+.pad .cast.above { top: 0; border-radius: var(--corner) var(--corner) 0 0; background: linear-gradient(to top, rgba(40, 28, 8, 0.55), rgba(40, 28, 8, 0.3) 30%, rgba(40, 28, 8, 0.14)); }
 /* The last strip is the page's foot: it keeps the page's two soft corners while it is in the air. */
 .pad .strip:not(:has(.strip)) > .w { border-radius: 0 0 var(--corner) var(--corner); }
 
