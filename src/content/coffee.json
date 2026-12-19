@@ -55,5 +55,19 @@
     ],
     "photo": "img-2683.jpg",
     "note": "Reliable coffee. My go to choice"
+  },
+  {
+    "name": "Jiggly Berry",
+    "roaster": "DAK",
+    "origin": "Mileno",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 5,
+    "place": "Amsterdam",
+    "at": [
+      4.91,
+      52.35
+    ],
+    "photo": "img-2679.jpg"
   }
 ]
