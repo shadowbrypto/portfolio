@@ -392,6 +392,9 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     if (!face || face.inert || e.target.closest(".mark") || turns.some((t) => !t.peek) || book.classList.contains("drop")) return lower()
     const over = !face.classList.contains("verso"), i = over ? turned : turned - 1, leaf = leaves[i]
     if (!leaf || face.closest(".leaf") !== leaf) return lower()
+    // The stamps inside the cover stir under the pointer themselves, which a lifted page (a picture of it) would
+    // hide: over them the page lies down and stays down.
+    if (e.target.closest(".few .stamp")) return lower()
     const here = turns.find((t) => t.peek && t.leaf === leaf && t.over === over)
     if (here?.want) { clearTimeout(sink); sink = 0; return }
     if (e.target.closest("a, button, [data-still], .worldbox")) return lower()
