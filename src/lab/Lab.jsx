@@ -105,7 +105,7 @@ export default function Lab() {
 
     const kick = () => { if (!raf) raf = requestAnimationFrame(frame) }
     const begin = (i, forward) => {
-      const T = { i, forward, e: forward ? 0 : 1, mode: "wait", sheet: null, shown: false, landed: 0, dead: false, hand: 0.5 + (Math.random() - 0.5) * 0.6, handTo: null, speed: 0 }
+      const T = { i, forward, e: forward ? 0 : 1, mode: "wait", sheet: null, shown: false, landed: 0, dead: false, hand: 0.5 + (Math.random() - 0.5) * 0.5, handTo: null, speed: 0 }
       turns.push(T)
       round++
       const take = (sh) => {

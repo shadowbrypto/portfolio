@@ -22,7 +22,6 @@ async function css() {
     .snap .pad { position: relative; inset: auto; overflow: visible; }
     .snap .pad-book { position: relative; left: 0; top: 0; margin: 0; height: 600px; transform: none; perspective: none; transition: none; }
     .snap .face { top: 0 !important; transform: none !important; visibility: visible !important; box-shadow: none !important; will-change: auto !important; }
-    .snap .face::before { display: none !important; }
     .snap * { animation: none !important; transition: none !important; }`
 }
 

@@ -8,7 +8,7 @@ import {
 
 const COLS = 10, ROWS = 36
 const PH = 600          // a page's height in the book's own units
-const EYE = 11000       // how far above the book the eye is (pad.css: the page must stay the width of its book)
+const EYE = 60000       // the eye is very far above the book: a leaf in the air stays exactly the width of the book it is bound into
 const LAMP = [-0.12, 0.4, 0.86]
 const rad = Math.PI / 180
 const unit = (x) => Math.min(1, Math.max(0, x))
@@ -53,14 +53,16 @@ export function createSheets(book, host) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, 3, Math.sqrt(9e6 / Math.max(1, W * H))))
       renderer.setSize(W, H, false)
     }
-    const box = book.getBoundingClientRect(), s = box.height / (PH * 2)
-    const at = { s, left: box.left, width: box.width, bind: box.top + PH * s }
-    const px = box.left + box.width / 2, py = at.bind, eye = EYE * s
-    const near = eye * 0.5, k = near / eye
+    // Measured from the glass itself, not from the screen: on a phone the two are not always in the same place
+    // (the browser's bars come and go), and a sheet a few pixels off its binding looks torn out.
+    const box = book.getBoundingClientRect(), glass = canvas.getBoundingClientRect(), s = box.height / (PH * 2)
+    const at = { s, left: box.left - glass.left, width: box.width, bind: box.top - glass.top + PH * s }
+    const px = at.left + box.width / 2, py = at.bind, eye = EYE * s
+    const near = eye - 2000, k = near / eye
     camera.position.set(px, -py, eye)
     camera.updateMatrixWorld(true)
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-    camera.projectionMatrix.makePerspective((0 - px) * k, (W - px) * k, py * k, (py - H) * k, near, eye + 400)
+    camera.projectionMatrix.makePerspective((0 - px) * k, (W - px) * k, py * k, (py - H) * k, near, eye + 2000)
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
     return at
   }
@@ -83,10 +85,10 @@ export function createSheets(book, host) {
     const pos = geo.attributes.position.array, nor = geo.attributes.normal.array
     const mat = new ShaderMaterial({
       side: DoubleSide,
-      uniforms: { front: { value: tex[0] }, back: { value: tex[1] } },
+      uniforms: { front: { value: tex[0] }, back: { value: tex[1] }, over: { value: 0 } },
       vertexShader: `varying vec2 vUv; varying vec3 vN;
         void main() { vUv = uv; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform sampler2D front; uniform sampler2D back; varying vec2 vUv; varying vec3 vN;
+      fragmentShader: `uniform sampler2D front; uniform sampler2D back; uniform float over; varying vec2 vUv; varying vec3 vN;
         void main() {
           bool up = vN.z >= 0.0;
           vec4 c = up ? texture2D(front, vec2(vUv.x, 1.0 - vUv.y)) : texture2D(back, vUv);
@@ -95,6 +97,12 @@ export function createSheets(book, host) {
           // Flat under the lamp is the page's own colour, so the sheet and the page it becomes are the same.
           float lit = 0.4 * n.y + 0.86 * n.z;
           float dark = clamp((0.86 - lit) / 0.86, 0.0, 1.0) * 0.46;
+          // The leaf is bound in: where it goes into the binding it is in the fold's own shadow, deepest while it
+          // is up in the air, and while it is the lower page the upper one's edge lies over its first few pixels.
+          // (The photograph already carries the soft shade every page has along its binding.)
+          float air = sin(3.14159265 * over);
+          float fold = (1.0 - smoothstep(0.0, 0.05, vUv.y)) * 0.34 * air + (1.0 - smoothstep(0.0, 0.012, vUv.y)) * 0.42 * (1.0 - over);
+          dark = 1.0 - (1.0 - dark) * (1.0 - fold);
           gl_FragColor = vec4(mix(c.rgb / c.a, vec3(0.141, 0.102, 0.031), dark), 1.0);
         }`,
     })
@@ -108,10 +116,11 @@ export function createSheets(book, host) {
       // e: how far over (0 on the lower page, 1 on the upper). forward: which way it set off, so which edge leads.
       // hand: where across the page the finger is (0 to 1); that side goes first. z: its place in the pile.
       // on: whether it is drawn (a sheet can be made ahead of time and wait).
-      e: 0, forward: true, hand: 0.5, twist: card ? 0 : 0.11, z: 1, on: true,
+      e: 0, forward: true, hand: 0.5, twist: card ? 0 : 0.07, z: 1, on: true,
       place({ s, left, width, bind }) {
         mesh.visible = me.on
         if (!me.on) return
+        mat.uniforms.over.value = me.e
         // The side the finger is on goes first and the other follows: one straight slant across the page, never a
         // peak (paper does not tent). Like the binding's, the lateness is all in the middle of the turn.
         const h = (PH * s) / ROWS, tilt = (0.5 - me.hand) * 2, way = me.forward ? 1 : -1
