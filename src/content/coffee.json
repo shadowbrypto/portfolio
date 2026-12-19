@@ -196,5 +196,19 @@
       48.15
     ],
     "photo": "img-2670.jpg"
+  },
+  {
+    "name": "Colourful",
+    "roaster": "Spojka",
+    "origin": "Oopsie",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 4,
+    "place": "Bratislava",
+    "at": [
+      17.12,
+      48.15
+    ],
+    "photo": "img-2668.jpg"
   }
 ]
