@@ -210,5 +210,20 @@
       48.15
     ],
     "photo": "img-2668.jpg"
+  },
+  {
+    "name": "Icebound",
+    "roaster": "Svalbard brennerei",
+    "origin": "Nicaragua",
+    "roast": "medium",
+    "brew": "Omniroast",
+    "rating": 3,
+    "place": "Longyearbyen",
+    "at": [
+      15.62,
+      78.22
+    ],
+    "photo": "img-0706.jpg",
+    "note": "Northern most roastery in the world"
   }
 ]
