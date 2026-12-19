@@ -69,5 +69,19 @@
       52.35
     ],
     "photo": "img-2679.jpg"
+  },
+  {
+    "name": "Neon Milk",
+    "roaster": "DAK",
+    "origin": "Oopsie",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 5,
+    "place": "Amsterdam",
+    "at": [
+      4.91,
+      52.35
+    ],
+    "photo": "img-2678.jpg"
   }
 ]
