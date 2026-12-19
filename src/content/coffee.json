@@ -111,5 +111,20 @@
       50.09
     ],
     "photo": "img-2676.jpg"
+  },
+  {
+    "name": "Burtukaana",
+    "roaster": "Man vs Machine",
+    "origin": "nopie",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 5,
+    "place": "Munich",
+    "at": [
+      11.57,
+      48.13
+    ],
+    "photo": "img-2675.jpg",
+    "note": "Best ever coffee"
   }
 ]
