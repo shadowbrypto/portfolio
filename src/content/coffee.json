@@ -83,5 +83,19 @@
       52.35
     ],
     "photo": "img-2678.jpg"
+  },
+  {
+    "name": "Guava Banana",
+    "roaster": "The Miners",
+    "origin": "Colombia",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 4,
+    "place": "Prague",
+    "at": [
+      14.42,
+      50.09
+    ],
+    "photo": "img-2677.jpg"
   }
 ]
