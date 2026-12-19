@@ -108,10 +108,11 @@ const TABS = [
     parts: [
       {
         id: "coffee", kind: "list", file: "coffee", title: "Coffees", noun: "coffee", folder: "coffee", picture: "photo",
-        blank: { name: "", origin: "", roast: "light", brew: "filter", rating: 3, place: "", at: null }, head: (e) => e.name, sub: (e) => [e.origin, e.place].filter(Boolean).join(" · "),
+        blank: { name: "", roaster: "", origin: "", roast: "light", brew: "filter", rating: 3, place: "", at: null }, head: (e) => e.name, sub: (e) => [e.roaster, e.origin, e.place].filter(Boolean).join(" · "),
         fields: [
           { key: "photo", label: "Picture of the bag", type: "picture", edge: 1000, small: 240, hint: "Upright works best." },
           { key: "name", label: "What the coffee is called", type: "text", need: true },
+          { key: "roaster", label: "Roastery (the brand on the bag)", type: "text" },
           { key: "origin", label: "Where it grew, and how it was processed", type: "text", need: true },
           { key: "roast", label: "Roast", type: "choice", of: ["light", "medium", "dark"], half: true },
           { key: "brew", label: "Made as", type: "text", half: true },

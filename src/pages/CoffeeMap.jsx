@@ -103,6 +103,8 @@ export default function CoffeeMap() {
       {
         const i = what.coffee ?? TOWNS[what.town].coffees[0], c = coffees[i]
         $(".name").textContent = c.name
+        $(".by").textContent = c.roaster || ""
+        to.classList.toggle("branded", !!c.roaster)
         $(".sub").textContent = `${i + 1} of ${coffees.length}`
         const pack = $(".pack"), img = pack.querySelector("img")
         pack.classList.toggle("bare", !c.photo)
@@ -231,7 +233,7 @@ export default function CoffeeMap() {
       </div>
       <div className={coffees.length > 14 ? "stamps many pile" : coffees.length > 7 ? "stamps many" : "stamps"}>
         {coffees.map((c, i) => (
-          <button type="button" className="stamp" key={c.name + c.place} aria-label={`${c.name}, ${c.origin}, bought in ${c.place}`}
+          <button type="button" className="stamp" key={c.name + c.place} aria-label={`${c.name}${c.roaster ? `, by ${c.roaster}` : ""}, ${c.origin}, bought in ${c.place}`}
             style={{ "--lean": `${((lean(i) - 0.5) * 6.5).toFixed(1)}deg`, "--drop": `${((lean(i + 40) - 0.5) * 6).toFixed(1)}px`, "--tint": `${Math.round(lean(i + 80) * 5)}`, "--dx": `${((lean(i + 120) - 0.5) * 13).toFixed(1)}px` }}>
             <span className="perf">
               {/* The coffee's name at the top (its picture, once there is one), and where it was bought at the foot. */}
@@ -257,6 +259,8 @@ export function CoffeeNote() {
         <button type="button" className="next" aria-label="The next coffee"><ArrowRight weight="fill" size={16} aria-hidden="true" /></button>
       </p>
       <p className="name"></p>
+      {/* The roastery: the brand on the bag, under the coffee's name. */}
+      <p className="by ef"></p>
       <div className="one">
         <div className="pack">
           <span className="pcard"><img alt="" draggable="false" /><span className="stand"><b></b><i></i></span></span>
