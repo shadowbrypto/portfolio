@@ -154,5 +154,19 @@
       41.39
     ],
     "photo": "img-2672.jpg"
+  },
+  {
+    "name": "F.BU.GAH",
+    "roaster": "Nomad",
+    "origin": "Burundi",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 5,
+    "place": "Barcelona",
+    "at": [
+      2.18,
+      41.39
+    ],
+    "photo": "img-2666.jpg"
   }
 ]
