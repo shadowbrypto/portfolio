@@ -126,5 +126,19 @@
     ],
     "photo": "img-2675.jpg",
     "note": "Best ever coffee"
+  },
+  {
+    "name": "Solidaridad",
+    "roaster": "Supremo",
+    "origin": "Nicaragua",
+    "roast": "medium",
+    "brew": "filter",
+    "rating": 4,
+    "place": "Munich",
+    "at": [
+      11.57,
+      48.13
+    ],
+    "photo": "img-2673.jpg"
   }
 ]
