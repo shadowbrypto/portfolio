@@ -1,6 +1,6 @@
 [
   {
-    "name": "Yellow, People's Possesion",
+    "name": "Yellow",
     "origin": "smth",
     "roast": "light",
     "brew": "filter",
@@ -10,6 +10,7 @@
       2.35,
       48.86
     ],
-    "photo": "img-2682.jpg"
+    "photo": "img-2682.jpg",
+    "roaster": "People's Possession"
   }
 ]
