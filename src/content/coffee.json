@@ -26,5 +26,19 @@
       48.86
     ],
     "photo": "img-2680.jpg"
+  },
+  {
+    "name": "Wild Watermelom Experience",
+    "roaster": "People's Possession",
+    "origin": "dunno",
+    "roast": "light",
+    "brew": "filter",
+    "rating": 5,
+    "place": "Paris",
+    "at": [
+      2.35,
+      48.86
+    ],
+    "photo": "img-2681.jpg"
   }
 ]
