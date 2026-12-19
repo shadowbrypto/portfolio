@@ -3,7 +3,7 @@
    whole open book is always on the screen: its height sets the scale (--s), and the pages are made as wide as the
    screen (--pw, never narrower than 480), so the screen is the book and not the desk. */
 html, body { overscroll-behavior: none; }
-.pad { position: fixed; inset: 0; overflow: hidden; touch-action: pinch-zoom; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.pad { position: fixed; inset: 0; overflow: hidden; touch-action: pinch-zoom; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .pad-fit { position: relative; width: 100%; height: 100%; }
 .pad-book { position: absolute; left: 50%; top: var(--y, 5px); width: var(--pw, 480px); height: 1200px; margin: 0 0 0 calc(var(--pw, 480px) / -2); transform-origin: 50% 0; transform: scale(var(--s, 0.6)); perspective: 11000px; perspective-origin: 50% 50%; transition: transform 1100ms var(--turn); --corner: 5px; }
 /* Shut, it is one page tall: it lies in the middle of the screen and moves down as it opens. */

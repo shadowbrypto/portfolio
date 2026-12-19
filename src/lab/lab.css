@@ -1,0 +1,3 @@
+/* The trial of the phone book's turn (/lab): the leaf in the air is drawn on one sheet of glass over the book. */
+.lab-sheet { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 8; pointer-events: none; }
+.lab-note { position: absolute; left: 0; right: 0; top: 6px; z-index: 9; margin: 0; text-align: center; font-size: 15px; line-height: 18px; color: var(--black); pointer-events: none; }

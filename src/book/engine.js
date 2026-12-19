@@ -281,7 +281,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   addEventListener("pointermove", stir, { passive: true })
   const click = (e) => {
     // The lift of a finger that has just turned the page is not also a tap on what lay under it.
-    if (e.timeStamp - swiped < 400) { e.preventDefault(); return }
+    if (e.timeStamp - swiped < 400 || e.timeStamp - held < 400) { e.preventDefault(); return }
     const mark = e.target.closest(".mark")
     if (mark) return openAt(marks.indexOf(mark) + 1)
     if (e.target.closest("#again")) { side = "right"; return go(0) }
@@ -294,16 +294,57 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   // A finger drawn across the page turns it, as on paper: to the left for what comes next, to the right to go back.
   // It goes the same way as the arrows: on a phone, first to the other side of the open spread, then over the page.
   // The map is left alone (it is moved about with a finger itself), and so is a second finger (pinching).
+  // Held down on a page, the pointer keeps the pages coming, a little faster as they go, until it is let go or
+  // moved away. Not on anything that is used in place.
+  let hold = null, held = 0
+  const letGo = (e) => { if (hold) { if (hold.fired && e) held = e.timeStamp; clearTimeout(hold.timer); hold = null } }
+  const keepOn = () => {
+    if (!hold) return
+    hold.fired = true
+    if (hold.back) prev(); else next()
+    hold.timer = setTimeout(keepOn, Math.max(170, 330 - hold.n++ * 28))
+  }
+  const press = (e) => {
+    letGo()
+    const face = e.isPrimary && !e.button && e.target.closest(".leaf .face")
+    if (!face || e.target.closest("a, button, [data-still], .worldbox, .mark")) return
+    hold = { back: face.classList.contains("verso"), n: 0, x: e.clientX, y: e.clientY, fired: false, timer: setTimeout(keepOn, 260) }
+  }
+  const drift = (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > (hold.fired ? 40 : 8)) letGo(e) }
   let stroke = null, swiped = 0
-  const down = (e) => { stroke = e.pointerType === "touch" && e.isPrimary && !e.target.closest(".worldbox") ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null }
+  // The same stroke with the mouse held down turns the page too. While it is drawn it does not select the words.
+  const down = (e) => { stroke = e.isPrimary && !e.button && !e.target.closest(".worldbox") ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null }
+  const drawn = (e) => {
+    if (!stroke || e.pointerId !== stroke.id || e.pointerType === "touch" || stroke.held || Math.abs(e.clientX - stroke.x) < 8) return
+    stroke.held = true
+    book.style.userSelect = "none"; book.style.webkitUserSelect = "none"
+    getSelection()?.removeAllRanges()
+  }
+  // Let go off the book, the stroke is over and turns nothing.
+  const outside = (e) => { if (stroke?.held && !book.contains(e.target)) { stroke = null; book.style.userSelect = ""; book.style.webkitUserSelect = "" } }
   const up = (e) => {
     const s = stroke
     stroke = null
+    if (s?.held) { book.style.userSelect = ""; book.style.webkitUserSelect = "" }
     if (!s || e.pointerId !== s.id || e.type === "pointercancel") return
     const dx = e.clientX - s.x, dy = e.clientY - s.y
     if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.4 || e.timeStamp - s.t > 900) return
     swiped = e.timeStamp
     if (dx < 0) next(); else prev()
+  }
+  // Two fingers drawn across a trackpad turn the page as well: one page for one stroke, however long it coasts.
+  // The map is left alone (it is moved about that way itself).
+  let slid = 0, turnedBy = false, lull = 0
+  const slide = (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || e.target.closest?.(".worldbox, input, textarea, select")) return
+    e.preventDefault()   // or the browser takes the stroke for "back"
+    clearTimeout(lull)
+    lull = setTimeout(() => { slid = 0; turnedBy = false }, 160)
+    if (turnedBy) return
+    slid += e.deltaX
+    if (Math.abs(slid) < 50) return
+    turnedBy = true
+    if (slid > 0) next(); else prev()
   }
   const key = (e) => {
     if (e.target.closest?.("input, textarea, select")) return
@@ -319,6 +360,8 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
 
   book.addEventListener("click", click)
   book.addEventListener("pointerdown", down); book.addEventListener("pointerup", up); book.addEventListener("pointercancel", up)
+  book.addEventListener("pointermove", drawn); addEventListener("wheel", slide, { passive: false }); addEventListener("pointerup", outside)
+  book.addEventListener("pointerdown", press); book.addEventListener("pointermove", drift); addEventListener("pointerup", letGo); addEventListener("pointercancel", letGo)
   addEventListener("keydown", key)
   addEventListener("resize", fit)
   fit()
@@ -335,7 +378,8 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       cancelAnimationFrame(raf)
       book.removeEventListener("click", click)
       book.removeEventListener("pointerdown", down); book.removeEventListener("pointerup", up); book.removeEventListener("pointercancel", up)
-      removeEventListener("keydown", key)
+      removeEventListener("keydown", key); removeEventListener("wheel", slide); removeEventListener("pointerup", letGo); removeEventListener("pointercancel", letGo); removeEventListener("pointerup", outside)
+      book.removeEventListener("pointerdown", press); book.removeEventListener("pointermove", drift); book.removeEventListener("pointermove", drawn); letGo()
       removeEventListener("resize", fit)
       clearTimeout(waits.left); clearTimeout(waits.right)
       for (const t of turns) { t.root?.remove(); t.sheet?.dispose() }

@@ -12,22 +12,22 @@ import { AboutPage, CoffeeNotePage, CoffeePage, CoverPage, JobsPage, PhotoPage, 
 // left-hand page on the desk is the upper page here and the right-hand page is the lower one; a page is lifted by
 // its foot and goes up and over the binding. The pages are the desk book's own, at its size (480 by 600), and the
 // whole of it is scaled to the screen. No pen and no desk: a finger turns pages.
-const LEAVES = [
+export const LEAVES = [
   { card: true, recto: <CoverPage hint="swipe up to open" />, verso: <Inside /> },
   { recto: <AboutPage marks="foot" />, verso: <JobsPage /> },
   { recto: <SidePage />, verso: <PhotoPage /> },
   { recto: <PrintsPage />, verso: <CoffeePage /> },
   { recto: <CoffeeNotePage />, verso: <SoFar /> },
 ]
-const LAST = LEAVES.length
+export const LAST = LEAVES.length
 // How many leaves are turned when each section lies open, and the address and name of each opening.
 const MARKS = [{ at: 1, label: "About Me", art: "rings" }, { at: 2, label: "Work", art: "petals" }, { at: 3, label: "Photos", art: "cells" }, { at: 4, label: "Coffee", art: "steps" }]
 const PATHS = ["/", "/about", "/work", "/photos", "/coffee", "/coffee"]
-const NAMES = ["", "About Me", "Work", "Photos", "Coffee", "The last page"]
+export const NAMES = ["", "About Me", "Work", "Photos", "Coffee", "The last page"]
 const STRIPS = 14, PAGE = 600
 
 // The pages are rendered once; after that the book moves them itself and React leaves them alone.
-const Pages = memo(function Pages() {
+export const Pages = memo(function Pages() {
   // A card page keeps the desk cover's own wear: it is found by its place in a cover, so each has one round it.
   const face = (leaf, i, side) => {
     const el = <div key={side + i} {...{ [`data-${side}`]: i }} className={`face ${side} ${leaf.card ? "card" : "paper"}`}>{leaf[side]}</div>
@@ -44,7 +44,7 @@ const Pages = memo(function Pages() {
 
 // The bookmarks on a phone are plain tabs under the book: a strip of each drawing with the section's name pasted on
 // it, the same paper, hairline and label as on the desk, without the fold.
-const Marks = memo(function Marks() {
+export const Marks = memo(function Marks() {
   return (
     <nav className="pad-tabs" aria-label="Sections">
       {MARKS.map((m) => (
@@ -264,31 +264,58 @@ export default function Pad() {
   // A finger: up for what comes next, down to go back. Not on the map, which is moved about with a finger itself.
   useEffect(() => {
     const el = book.current
-    let stroke = null, swiped = 0
-    const down = (e) => { stroke = e.isPrimary && !e.target.closest(".worldbox") ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null }
+    let stroke = null, swiped = 0, hold = null
+    const USED = "a, button, input, textarea, select, label, [data-still], .worldbox"
+    // A finger held down on a page keeps the pages coming, a little faster as they go, until it lifts or moves off.
+    const letGo = (e) => { if (hold) { if (hold.fired && e) swiped = e.timeStamp; clearTimeout(hold.timer); hold = null } }
+    const keepOn = () => {
+      if (!hold) return
+      hold.fired = true
+      hold.to = clamp(hold.to + (hold.back ? -1 : 1), 0, LAST)
+      goRef.current(hold.to)
+      hold.timer = setTimeout(keepOn, Math.max(170, 330 - hold.n++ * 28))
+    }
+    const drift = (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > (hold.fired ? 40 : 8)) letGo(e) }
+    const down = (e) => {
+      stroke = e.isPrimary && !e.target.closest(".worldbox") ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null
+      letGo()
+      const page = e.isPrimary && !e.button && e.target.closest(".face")
+      if (page && !e.target.closest(USED)) hold = { back: page.dataset.verso !== undefined && !page.classList.contains("back"), n: 0, to: at.current, x: e.clientX, y: e.clientY, fired: false, timer: setTimeout(keepOn, 260) }
+    }
     const up = (e) => {
       const s = stroke
       stroke = null
+      const kept = hold?.fired
+      letGo(e)
+      if (kept) return
       if (!s || e.pointerId !== s.id || e.type === "pointercancel") return
       const dx = e.clientX - s.x, dy = e.clientY - s.y
-      if (Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.3 || e.timeStamp - s.t > 900) return
+      // Up or to the left for what comes next, down or to the right to go back.
+      const tall = Math.abs(dy) >= 40 && Math.abs(dy) >= Math.abs(dx) * 1.3, wide = Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 1.3
+      if ((!tall && !wide) || e.timeStamp - s.t > 900) return
       swiped = e.timeStamp
-      goRef.current(at.current + (dy < 0 ? 1 : -1))
+      goRef.current(at.current + ((tall ? dy : dx) < 0 ? 1 : -1))
     }
     const click = (e) => {
       if (e.timeStamp - swiped < 400) { e.preventDefault(); e.stopPropagation(); return }
       const mark = e.target.closest(".pad-tabs .tab")
       if (mark) return goRef.current(+mark.dataset.at)
-      if (at.current === 0 && e.target.closest(".face")) goRef.current(1)
+      // A tap on a page turns it: the lower page for what comes next, the upper to go back. Not on anything that
+      // is used in place (a link, a button, the map).
+      const page = e.target.closest(".face")
+      if (!page || e.target.closest(USED)) return
+      goRef.current(at.current + (page.dataset.verso !== undefined && !page.classList.contains("back") ? -1 : 1))
     }
+    // A finger held on a page is turning pages, not asking for the browser's menu.
+    const menu = (e) => { if (e.target.closest(".face") && !e.target.closest("a")) e.preventDefault() }
     const key = (e) => {
       if (e.target.closest("input, textarea")) return
       if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); goRef.current(at.current + 1) }
       if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); goRef.current(at.current - 1) }
     }
-    el.addEventListener("pointerdown", down); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up)
-    el.addEventListener("click", click, true); addEventListener("keydown", key)
-    return () => { el.removeEventListener("pointerdown", down); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("click", click, true); removeEventListener("keydown", key) }
+    el.addEventListener("pointerdown", down); el.addEventListener("pointermove", drift); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up)
+    el.addEventListener("click", click, true); el.addEventListener("contextmenu", menu); addEventListener("keydown", key)
+    return () => { letGo(); el.removeEventListener("contextmenu", menu); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", drift); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("click", click, true); removeEventListener("keydown", key) }
   }, [])
 
   return (
