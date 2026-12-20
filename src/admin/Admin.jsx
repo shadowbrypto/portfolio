@@ -91,7 +91,7 @@ const TABS = [
         id: "photos", kind: "list", file: "photos", title: "Photographs", noun: "photograph", folder: "photos", picture: "src",
         blank: { src: "", title: "" }, head: (e) => e.title, sub: (e) => [e.place, e.year].filter(Boolean).join(" · "),
         fields: [
-          { key: "src", label: "The photograph", type: "picture", edge: 1200, small: 360, size: true, need: true },
+          { key: "src", label: "The photograph", type: "picture", edge: 2400, small: 360, size: true, need: true },
           { key: "title", label: "Title", type: "text", need: true },
           { key: "place", label: "Where", type: "text", half: true },
           { key: "year", label: "Year", type: "number", half: true },
@@ -110,7 +110,7 @@ const TABS = [
         id: "coffee", kind: "list", file: "coffee", title: "Coffees", noun: "coffee", folder: "coffee", picture: "photo",
         blank: { name: "", roaster: "", origin: "", roast: "light", brew: "filter", rating: 3, place: "", at: null }, head: (e) => e.name, sub: (e) => [e.roaster, e.origin, e.place].filter(Boolean).join(" · "),
         fields: [
-          { key: "photo", label: "Picture of the bag", type: "picture", edge: 1000, small: 240, hint: "Upright works best." },
+          { key: "photo", label: "Picture of the bag", type: "picture", edge: 2000, small: 240, hint: "Upright works best." },
           { key: "name", label: "What the coffee is called", type: "text", need: true },
           { key: "roaster", label: "Roastery", hint: "The brand on the bag.", type: "text" },
           { key: "origin", label: "Origin", hint: "Where it grew, and how it was processed.", type: "text", need: true },

@@ -27,9 +27,10 @@ Pictures are named in the JSON by file name only (`"fuji.jpg"`), never with the 
 
 Photographs and coffee bags also have a little copy with the same name in `public/photos/small/` and
 `public/coffee/small/`: the small prints and the stamps show that one, so a phone never has to hold a page of
-full-size pictures. The admin page makes both for you (the picture itself no more than 1200 px on its longer
-side, the little copy 360 px). A picture dropped in by hand works without one: it is then shown from the picture
-itself. Keep such pictures small (about 1200 px) or run them through the admin page.
+full-size pictures. The admin page makes both for you (a photograph no more than 2400 px on its longer
+side and a bag 2000 px, so that either can be picked up off the page and seen large; the little copy 360 px and
+240 px). A picture dropped in by hand works without one: it is then shown from the picture
+itself. Keep such pictures to about that size or run them through the admin page.
 
 ### profile.json
 

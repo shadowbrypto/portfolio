@@ -442,6 +442,16 @@
   /* Laid down afresh, a print comes up pale and warm, as it does in the tray, then clears. */
   .bigprint.fresh img { animation: develop 1100ms var(--settle) both; }
   @keyframes develop { from { opacity: 0.25; filter: sepia(0.6) brightness(1.2) contrast(0.8); } }
+  /* A print taken up off the page (lift.js): it is held over everything, the book under it darker and out of
+     focus, and its shadow falls far and soft. Its tape and slip stay on the page. */
+  .taken { position: fixed; inset: 0; z-index: 1000; outline: none; cursor: url("/paper/hand-pointing.svg") 15 5, pointer; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  .taken .dim { position: absolute; inset: 0; opacity: 0; background: rgba(46, 34, 12, 0.34); -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px); transition: opacity 520ms var(--settle); }
+  .taken.up .dim { opacity: 1; }
+  .taken .hold { position: absolute; left: 0; top: 0; filter: drop-shadow(1px 3px 3px rgba(40, 28, 8, 0.34)); transition: transform 620ms var(--settle), filter 620ms var(--settle); }
+  .taken.up .hold { filter: drop-shadow(5px 14px 16px rgba(30, 20, 4, 0.42)); }
+  .taken.still .dim, .taken.still .hold { transition: none; }
+  .coffee-note .pack:not(.bare) { cursor: url("/paper/hand-pointing.svg") 15 5, pointer; }
+  .coffee-note .pack:focus-visible { outline: none; filter: drop-shadow(2px 5px 5px rgba(40, 28, 8, 0.32)); }
   /* A strip of the desk's own kraft paper as tape, torn at both ends. */
   .tape { position: absolute; left: 50%; top: -11px; width: 82px; height: 21px; margin-left: -41px; rotate: -2.4deg; background: url("/paper/paper-kraft.webp") #d2bb8c; background-size: 256px; background-blend-mode: multiply; box-shadow: inset 0 0 0 0.5px rgba(60, 44, 16, 0.18); clip-path: polygon(0 12%, 2% 0, 4% 9%, 97% 2%, 100% 14%, 98% 31%, 100% 52%, 97% 70%, 100% 90%, 98% 100%, 3% 96%, 0 84%, 2% 62%, 0 41%, 3% 25%); opacity: 0.94; }
   .tape.tl, .tape.tr { width: 64px; height: 19px; margin: 0; top: 3px; }

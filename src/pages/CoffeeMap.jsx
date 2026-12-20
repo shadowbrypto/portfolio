@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { ArrowLeft, ArrowRight, CoffeeBean, MapPin } from "@phosphor-icons/react"
 import { bagUrl, coffees as listed, orFull, smallBagUrl } from "../content"
+import { takeUp } from "./lift"
 
 // The stamps are stuck in afresh on every visit, in no order, but never two from one roastery side by side or one
 // above the other: on the desk a row holds seven, on a phone the pile is filled two to a column, so a stamp is kept
@@ -218,6 +219,14 @@ export default function CoffeeMap() {
       kept = { coffee: (at + (b.classList.contains("next") ? 1 : coffees.length - 1)) % coffees.length }
       show(kept)
     }
+    // The bag, clicked, is taken up off the page and held to the eye (lift.js). It is found by where the click
+    // fell, since the bag lies turned on a right-hand page.
+    const bag = (e) => {
+      const pack = note()?.querySelector(".pack"), r = pack?.getBoundingClientRect()
+      if (!pack || pack.classList.contains("bare") || (e.type === "keydown" ? e.target !== pack || (e.key !== "Enter" && e.key !== " ") : e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) return
+      e.preventDefault(); takeUp(pack.querySelector(".pcard"), pack)
+    }
+    note()?.addEventListener("click", bag); note()?.addEventListener("keydown", bag)
     note()?.addEventListener("click", step)
     el.addEventListener("click", press); el.addEventListener("keydown", key)
     el.addEventListener("pointerover", over); el.addEventListener("pointerout", away)
@@ -227,7 +236,7 @@ export default function CoffeeMap() {
       cancelAnimationFrame(raf); clearTimeout(told)
       box.removeEventListener("wheel", wheel); box.removeEventListener("pointerdown", down); box.removeEventListener("pointermove", move)
       box.removeEventListener("pointerup", up); box.removeEventListener("pointercancel", up); box.removeEventListener("dblclick", twice)
-      note()?.removeEventListener("click", step)
+      note()?.removeEventListener("click", step); note()?.removeEventListener("click", bag); note()?.removeEventListener("keydown", bag)
       el.removeEventListener("click", press); el.removeEventListener("keydown", key)
       el.removeEventListener("pointerover", over); el.removeEventListener("pointerout", away)
       el.removeEventListener("focusin", over); el.removeEventListener("focusout", away)
@@ -285,7 +294,7 @@ export function CoffeeNote() {
       </p>
       <p className="name"></p>
       <div className="one">
-        <div className="pack">
+        <div className="pack" role="button" tabIndex={0} aria-label="See the bag large">
           <span className="pcard"><img alt="" draggable="false" /><span className="stand"><b></b><i></i></span></span>
           <span className="tape" aria-hidden="true"></span>
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react"
 import { orFull, photos, photoUrl, smallPhotoUrl } from "../content"
+import { takeUp } from "./lift"
 
 // Each print was cut and stuck down by hand: its own slight lean, its own not-quite-square edges. The same every visit.
 const rnd = (i) => { const s = Math.sin((i + 1) * 78.233) * 43758.5453; return s - Math.floor(s) }
@@ -24,7 +25,7 @@ export function PhotoPrint() {
   return (
     <div className="album" data-still="" data-photo-album="">
       <div className="place">
-        <button type="button" className="bigprint" aria-label="Next photograph" style={{ width: w, height: h, rotate: `${lean(FIRST, 2.4)}deg` }}>
+        <button type="button" className="bigprint" aria-label="See it large" style={{ width: w, height: h, rotate: `${lean(FIRST, 2.4)}deg` }}>
           <span className="pcard" style={{ clipPath: cut(FIRST) }}><img src={photoUrl(p.src)} alt={p.title} draggable="false" /></span>
           <span className="tape tl" aria-hidden="true"></span><span className="tape tr" aria-hidden="true"></span>
           <span className="slip">{where(p)}</span>
@@ -43,7 +44,7 @@ export function PhotoPrint() {
 }
 
 // The right page: every photograph as a small print, laid out loosely. A click on one puts it on the left page,
-// large, with what there is to say about it. The print on the left, clicked, gives way to the next.
+// large, with what there is to say about it. The print on the left, clicked, is taken up to be seen larger still.
 // The page is rendered once and the book works on it directly, so this moves by hand, not through React.
 export function PhotoSheet() {
   const root = useRef(null)
@@ -73,7 +74,8 @@ export function PhotoSheet() {
     }
     const at = (target) => thumbs.indexOf(target.closest?.(".thumb"))
     const press = (e) => { const i = at(e.target); if (i >= 0) { kept = i; show(i) } }
-    const next = () => { kept = (kept + 1) % photos.length; show(kept) }
+    // The large print, clicked, is taken up off the page and held to the eye (lift.js).
+    const next = () => takeUp(card, big)
     const step = (e) => { const b = e.target.closest(".pager button"); if (b) { kept = (kept + (b.classList.contains("next") ? 1 : photos.length - 1)) % photos.length; show(kept) } }
     album.addEventListener("click", step)
     el.addEventListener("click", press); big.addEventListener("click", next)
