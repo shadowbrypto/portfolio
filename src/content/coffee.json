@@ -198,18 +198,19 @@
     "photo": "img-2670.jpg"
   },
   {
-    "name": "Colourful",
+    "name": "Bach",
     "roaster": "Spojka",
-    "origin": "Oopsie",
+    "origin": "Costa Rica",
     "roast": "light",
     "brew": "filter",
-    "rating": 4,
+    "rating": 5,
     "place": "Bratislava",
     "at": [
       17.12,
       48.15
     ],
-    "photo": "img-2668.jpg"
+    "photo": "img-2668.jpg",
+    "note": "Most funkiest coffe I have ever tasted"
   },
   {
     "name": "Icebound",
