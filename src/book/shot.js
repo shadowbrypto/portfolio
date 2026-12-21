@@ -49,6 +49,8 @@ export async function shoot(face, k = 2, mark = null) {
   const copy = face.cloneNode(true)
   copy.classList.remove("near"); copy.classList.add("lies")
   copy.inert = false
+  // A page pulled up by the leaf beside it is photographed as it lies.
+  copy.style.removeProperty("--tug"); if (!copy.getAttribute("style")) copy.removeAttribute("style")
   for (const el of copy.querySelectorAll("[id]")) el.removeAttribute("id")
   for (const img of copy.querySelectorAll("img")) {
     const src = img.currentSrc || img.src

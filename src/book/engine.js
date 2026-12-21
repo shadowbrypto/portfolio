@@ -24,7 +24,9 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
 
   // A sheet of paper cannot stretch, only bend. So a turning page is a chain of narrow strips,
   // each hinged to the one before, and the whole keeps its length whatever shape it takes.
-  const HOLD = 130   // how long a landed sheet stays over its leaf, ms
+  // A sheet and the leaf it stands for are never swapped in one frame: the sheet comes in over the leaf (FADE, ms)
+  // and, landed, goes out over it (HOLD, the first SURE of it whole, while the browser paints the leaf).
+  const HOLD = 190, SURE = 50, FADE = 90
   function chain(leaf) {
     const root = document.createElement("div")
     root.className = "bend"; root.inert = true
@@ -55,9 +57,13 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   // Between the two the sheet takes the curve of a strip held at one end: most of the bend is near the spine.
   const smooth = (x) => x * x * x * (x * (x * 6 - 15) + 10)
   const clamp = (x) => Math.min(1, Math.max(0, x))
+  // It leaves the page slowly and comes down onto the other with speed left, as a thing that is stopped by what it
+  // lands on: half its mean speed (LAND). A page that slows to nothing above the paper looks held there.
+  const LAND = 0.5
+  const sweep = (x) => x * x * (3 - 2 * x + (x - 1) * LAND)
   function angle(u, p, lag, over) {
-    const edge = 180 * smooth(clamp(p * (1 + lag)))
-    const spine = 180 * smooth(clamp(p * (1 + lag) - lag))
+    const edge = 180 * sweep(clamp(p * (1 + lag)))
+    const spine = 180 * sweep(clamp(p * (1 + lag) - lag))
     const a = spine + (edge - spine) * (1 - (1 - u) * (1 - u))
     return over ? a : 180 - a
   }
@@ -74,10 +80,21 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   if (!still && !safari) import("./turner.js").then((m) => { if (alive) { GL = m.createTurner(book, angle); ready() } }).catch((err) => console.warn("The book turns its pages the plain way:", err))
   const turns = []
   let raf = 0, due = false
+  // Leaves are bound together: one that is turned pulls the page on either side of it up at the spine as it stands
+  // up, most when it stands straight, and lets it lie as it comes down. The page says so by its shade (book.css: --tug).
+  const tugged = new Map()
+  function tug(pulls) {
+    for (const [leaf, was] of tugged) {
+      const v = pulls.get(leaf) || 0
+      if (Math.abs(v - was) < 0.004 && v) continue
+      if (v) { leaf.style.setProperty("--tug", v.toFixed(3)); tugged.set(leaf, v) } else { leaf.style.removeProperty("--tug"); tugged.delete(leaf) }
+    }
+    for (const [leaf, v] of pulls) if (v && !tugged.has(leaf)) { leaf.style.setProperty("--tug", v.toFixed(3)); tugged.set(leaf, v) }
+  }
   function frame(now) {
     raf = 0
     if (!alive) return
-    const shadow = { left: 0, right: 0 }
+    const shadow = { left: 0, right: 0 }, pulls = new Map()
     const flying = new Set(turns.filter((t) => performance.now() >= t.at).map((t) => t.i))
     for (let n = turns.length - 1; n >= 0; n--) {
       const t = turns[n]
@@ -96,7 +113,13 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       // The sheet takes the leaf's place in the same frame the leaf is hidden, so the page beneath never shows for a moment.
       // A page that is only lifted stays where it is, under its own sheet: it is still the page under the pointer.
       // Only its bookmark is put away, which would otherwise be seen twice.
-      if (t.fresh) { t.fresh = false; if (t.peek) t.leaf.classList.add("peeking"); else t.leaf.style.visibility = "hidden" }
+      // It comes in over the leaf, which is put away only once the sheet is all there: nothing changes in one frame.
+      if (t.fresh) { t.fresh = false; t.born = now }
+      if (t.born != null) {
+        const f = (now - t.born) / FADE
+        t.sheet.fade = clamp(f)
+        if (f >= 1) { t.born = null; if (t.peek) t.leaf.classList.add("peeking"); else t.leaf.style.visibility = "hidden" }
+      }
       if (t.peek) {
         // Lifted a little where it can be turned, and let down again: it comes up and goes down softly.
         if (!t.sheet) { turns.splice(n, 1); continue }
@@ -132,7 +155,8 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
           const lie = t.over ? zLeft(t.i) : zRight(t.i)
           if (t.sheet) t.sheet.set(1, { over: t.over, lag: t.lag, twist: t.twist, z: lie })
         }
-        if (now - t.down < HOLD) continue
+        // The sheet goes out over the leaf, so its last trace is not taken away in one frame.
+        if (now - t.down < HOLD) { if (t.sheet) t.sheet.fade = 1 - clamp((now - t.down - SURE) / (HOLD - SURE)); continue }
         t.root?.remove(); t.sheet?.dispose()
         turns.splice(n, 1)
         continue
@@ -141,6 +165,8 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       t.under = { right: leaves.some((_, j) => j > t.i && !flying.has(j)), left: leaves.some((_, j) => j < t.i && !flying.has(j)) }
       if (t.sheet) t.sheet.under = t.under
       const from = t.over ? zRight(t.i) : zLeft(t.i), to = t.over ? zLeft(t.i) : zRight(t.i)
+      const pull = Math.sin(angle(0, p, t.lag, t.over) * Math.PI / 180)
+      for (const j of [t.i - 1, t.i + 1]) if (pull > 0.002 && leaves[j] && !flying.has(j)) pulls.set(leaves[j], Math.max(pulls.get(leaves[j]) || 0, pull))
       if (t.sheet) {
         t.sheet.zl = t.i > 0 ? zLeft(t.i - 1) : 0; t.sheet.zr = t.i < N - 1 ? zRight(t.i + 1) : 0
         t.sheet.set(p, { over: t.over, lag: t.lag, twist: t.twist, z: from + (to - from) * smooth(p) + Math.sin(Math.PI * p) * 3 })
@@ -161,9 +187,10 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       if (t.under.left) shadow.left = Math.max(shadow.left, Math.sin(Math.PI * clamp((lean - 0.42) * 1.7)) * 0.7)
     }
     GL?.draw()
+    tug(pulls)
     falls.left.style.opacity = shadow.left.toFixed(3); falls.right.style.opacity = shadow.right.toFixed(3)
     // A page held lifted is drawn once and waits; nothing is drawn again until it moves.
-    const resting = turns.length && turns.every((t) => t.peek && t.sheet && !t.fresh && Math.abs(t.want - t.p) < 0.0015)
+    const resting = turns.length && turns.every((t) => t.peek && t.sheet && !t.fresh && t.born == null && Math.abs(t.want - t.p) < 0.0015)
     if (turns.length) { if (!resting) raf = requestAnimationFrame(frame) }
     // Nothing is written until the page has landed: the pen starts on a page that lies still.
     else {
@@ -200,7 +227,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     if (up) {
       Object.assign(up, { peek: false, lit, time, at: performance.now() + delay - up.p * time })
       leaf.classList.remove("peeking")
-      if (up.sheet && !up.fresh) leaf.style.visibility = "hidden"
+      if (up.sheet && !up.fresh && up.born == null) leaf.style.visibility = "hidden"
       raf ||= requestAnimationFrame(frame)
       return delay + time
     }
@@ -388,7 +415,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   }
   // Where a page can be turned, it says so: under the pointer it lifts a tenth of the way, as a page does when a
   // thumb is slid under its edge, and lies down again when the pointer moves off. A click takes it on from there.
-  const LIFT = 0.15, CURL = 0.42
+  const LIFT = 0.135, CURL = 0.42
   const down_ = () => { let any = false; for (const t of turns) if (t.peek && t.want) { t.want = 0; any = true } if (any) raf ||= requestAnimationFrame(frame) }
   // It is steady: it comes up only when the pointer has rested a moment on a bare part of the page, and once up
   // it stays up while the pointer is anywhere on that page (over its links, its map, its stamps), going down only
@@ -486,7 +513,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       for (const t of turns) { t.root?.remove(); t.sheet?.dispose() }
       turns.length = 0
       GL?.dispose(); GL = null
-      for (const leaf of leaves) { leaf.style.transform = ""; leaf.style.visibility = ""; leaf.classList.remove("peeking") }
+      for (const leaf of leaves) { leaf.style.transform = ""; leaf.style.visibility = ""; leaf.style.removeProperty("--tug"); leaf.classList.remove("peeking") }
       for (const face of book.querySelectorAll(".face")) { face.classList.remove("seen", "done"); delete face.dataset.seen; face.inert = false }
     },
   }

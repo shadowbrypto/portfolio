@@ -60,6 +60,17 @@
   .face::before { content: ""; position: absolute; top: 0; bottom: 0; width: 120px; pointer-events: none; }
   .recto::before { left: 0; background: radial-gradient(70px 46% at 0 27%, rgba(50, 38, 14, 0.07), transparent 100%), radial-gradient(54px 30% at 0 81%, rgba(50, 38, 14, 0.06), transparent 100%), radial-gradient(40px 22% at 0 55%, rgba(255, 252, 240, 0.05), transparent 100%), linear-gradient(to right, rgba(50, 38, 14, 0.5), rgba(50, 38, 14, 0.31) 2.5%, rgba(50, 38, 14, 0.19) 8%, rgba(50, 38, 14, 0.11) 17%, rgba(50, 38, 14, 0.055) 33%, rgba(50, 38, 14, 0.02) 58%, transparent); }
   .verso::before { right: 0; background: radial-gradient(70px 46% at 100% 27%, rgba(50, 38, 14, 0.07), transparent 100%), radial-gradient(54px 30% at 100% 81%, rgba(50, 38, 14, 0.06), transparent 100%), radial-gradient(40px 22% at 100% 55%, rgba(255, 252, 240, 0.05), transparent 100%), linear-gradient(to left, rgba(50, 38, 14, 0.5), rgba(50, 38, 14, 0.31) 2.5%, rgba(50, 38, 14, 0.19) 8%, rgba(50, 38, 14, 0.11) 17%, rgba(50, 38, 14, 0.055) 33%, rgba(50, 38, 14, 0.02) 58%, transparent); }
+  /* Paper is not flat at the spine: bound in, each page comes up out of the gutter in a low hump and then lies.
+     Seen from straight above a hump is only light, and the lamp is at the top left. So the two pages are not
+     alike: the left-hand page goes down into the gutter turned away from the lamp, and its shade is long; the
+     right-hand page comes up out of it facing the lamp, so its shade is short and close (the fold, and what the
+     other page's hump throws on it) and the rise beyond catches the light. Card is stiff and keeps the plain shade.
+     The hump is not fixed: while the leaf next to a page is turned, the binding pulls that page up with it, and
+     its shade grows longer and deeper for as long (--tug, 0 to 1, set by the engine on the leaf) and lies back. */
+  .face.paper::before { opacity: calc(0.8 + 0.2 * var(--tug, 0)); transform: scaleX(calc(1 + 0.4 * var(--tug, 0))); }
+  .recto.paper::before { transform-origin: 0 50%; background: linear-gradient(to right, transparent 3%, rgba(255, 253, 244, 0.36) 13%, rgba(255, 253, 244, 0.2) 30%, transparent 62%), radial-gradient(46px 40% at 0 27%, rgba(50, 38, 14, 0.075), transparent 100%), radial-gradient(38px 26% at 0 81%, rgba(50, 38, 14, 0.065), transparent 100%), linear-gradient(to right, rgba(50, 38, 14, 0.62), rgba(50, 38, 14, 0.34) 2.5%, rgba(50, 38, 14, 0.17) 6.5%, rgba(50, 38, 14, 0.075) 13%, rgba(50, 38, 14, 0.025) 23%, transparent 36%); }
+  .verso.paper::before { transform-origin: 100% 50%; background: radial-gradient(74px 46% at 100% 27%, rgba(50, 38, 14, 0.09), transparent 100%), radial-gradient(58px 30% at 100% 81%, rgba(50, 38, 14, 0.078), transparent 100%), radial-gradient(40px 22% at 100% 55%, rgba(255, 252, 240, 0.06), transparent 100%), linear-gradient(to left, rgba(50, 38, 14, 0.62), rgba(50, 38, 14, 0.42) 2.5%, rgba(50, 38, 14, 0.285) 8%, rgba(50, 38, 14, 0.185) 17%, rgba(50, 38, 14, 0.1) 33%, rgba(50, 38, 14, 0.04) 58%, transparent); }
+  .book.turning .face.paper::before { will-change: transform, opacity; }
   .face.paper::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40px; pointer-events: none; }
   .recto.paper::after { right: 0; background: linear-gradient(to left, rgba(255, 255, 255, 0.22), transparent); }
   .verso.paper::after { left: 0; background: linear-gradient(to right, rgba(255, 255, 255, 0.22), transparent); }

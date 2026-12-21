@@ -3,7 +3,7 @@
 // three.js (MIT). If any step fails, the book falls back to its CSS strips.
 import {
   WebGLRenderer, Scene, Camera, Mesh, BufferGeometry, Float32BufferAttribute, ShaderMaterial, ShadowMaterial,
-  MeshDepthMaterial, RGBADepthPacking, PlaneGeometry, DirectionalLight, CanvasTexture, NoColorSpace, DoubleSide,
+  MeshDepthMaterial, RGBADepthPacking, PlaneGeometry, DirectionalLight, CanvasTexture, NoColorSpace, DoubleSide, UniformsLib, UniformsUtils,
 } from "three"
 
 const COLS = 56, ROWS = 24
@@ -166,11 +166,28 @@ export function createTurner(book, angle) {
       geo.setAttribute("uv", new Float32BufferAttribute(uv, 2))
       geo.setIndex(idx)
       const mat = new ShaderMaterial({
-        side: DoubleSide,
-        uniforms: { front: { value: tex[0] }, back: { value: tex[1] }, light: { value: LIGHT.map((c) => c / Math.hypot(...LIGHT)) } },
-        vertexShader: `varying vec2 vUv; varying vec3 vN;
-          void main() { vUv = uv; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `          uniform sampler2D front; uniform sampler2D back; uniform vec3 light; varying vec2 vUv; varying vec3 vN;
+        side: DoubleSide, lights: true,
+        // The scene's lamp comes with the material (three.js's own shadow reading), so the sheet can be shaded by
+        // whatever stands between it and the lamp: another sheet in the air, or its own curl.
+        uniforms: { ...UniformsUtils.clone(UniformsLib.lights), front: { value: tex[0] }, back: { value: tex[1] }, lamp: { value: LIGHT.map((c) => c / Math.hypot(...LIGHT)) }, air: { value: 0 }, fade: { value: 1 }, shade: { value: 0 }, slack: { value: 0 } },
+        vertexShader: `#include <common>
+          #include <shadowmap_pars_vertex>
+          varying vec2 vUv; varying vec3 vN;
+          void main() {
+            vUv = uv; vN = normal;
+            #include <beginnormal_vertex>
+            #include <defaultnormal_vertex>
+            #include <begin_vertex>
+            #include <project_vertex>
+            #include <worldpos_vertex>
+            #include <shadowmap_vertex>
+          }`,
+        fragmentShader: `          uniform sampler2D front; uniform sampler2D back; uniform vec3 lamp; uniform float air; uniform float fade; uniform float shade; uniform float slack; varying vec2 vUv; varying vec3 vN;
+          #include <common>
+          #include <bsdfs>
+          #include <lights_pars_begin>
+          #include <shadowmap_pars_fragment>
+          #include <shadowmask_pars_fragment>
           // Whether the sheet (the page and its bookmark) is there at this point of it.
           float there(vec2 p, bool up) { return (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) ? 0.0 : step(0.5, (up ? texture2D(front, p) : texture2D(back, p)).a); }
           #define A(p) there(p, up)
@@ -181,27 +198,49 @@ export function createTurner(book, angle) {
             if (c.a < 0.5) discard;
             vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
             // Flat under the lamp is the page's own colour, so the sheet and the page it becomes are the same.
-            float dark = clamp((light.z - dot(n, light)) / light.z, 0.0, 1.0) * 0.46;
+            float dark = clamp((lamp.z - dot(n, lamp)) / lamp.z, 0.0, 1.0) * 0.46;
+            // The leaf is bound in: where it goes into the spine it stands between the two piles, in their shade,
+            // deepest while it is up in the air and none at all when it lies.
+            dark = 1.0 - (1.0 - dark) * (1.0 - (1.0 - smoothstep(0.0, 0.085, vUv.x)) * 0.36 * air);
             // A clean edge: the sheet's own outline (the page and its bookmark) is drawn as a fine dark line, so a
-            // page lifted off the one beneath is plainly a separate sheet.
+            // page lifted off the one beneath is plainly a separate sheet. Lying on the page it has none: the line
+            // comes as the sheet leaves the paper and goes as it lands, so nothing is switched off at landing.
             vec2 w = vec2(length(vec2(dFdx(q.x), dFdy(q.x))), length(vec2(dFdx(q.y), dFdy(q.y)))) * 1.25;
             float rim = 1.0 - min(min(A(q + vec2(w.x, 0.0)), A(q - vec2(w.x, 0.0))), min(A(q + vec2(0.0, w.y)), A(q - vec2(0.0, w.y))));
-            dark = 1.0 - (1.0 - dark) * (1.0 - rim * 0.5);
-            gl_FragColor = vec4(mix(c.rgb / c.a, vec3(0.141, 0.102, 0.031), dark), 1.0);
+            dark = 1.0 - (1.0 - dark) * (1.0 - rim * 0.5 * smoothstep(0.0, 0.12, air));
+            vec3 ink = mix(c.rgb / c.a, vec3(0.141, 0.102, 0.031), dark);
+            // A shadow falls on the sheet as it falls on the pages: where another sheet, or its own curl, stands
+            // between it and the lamp, in the same colour and depth as on the page beneath, so a shadow running
+            // from a page onto a sheet is one shadow. Only on the side turned to the lamp (the other is in its own
+            // shade already), and not on a sheet lying on its pile, which the pile's shadow already covers.
+            // Read with a margin that grows as the sheet turns edge-on to the lamp: the shadow is soft (read over a
+            // small disc), and on a slope the far side of that disc lies deeper than the sheet itself, which would
+            // speckle it with its own shadow.
+            float open = 1.0;
+            #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+              DirectionalLightShadow sun = directionalLightShadows[0];
+              float cosine = max(dot(n, lamp), 0.12);
+              open = getShadow(directionalShadowMap[0], sun.shadowMapSize, sun.shadowIntensity, sun.shadowBias - slack * sqrt(1.0 - cosine * cosine) / cosine, sun.shadowRadius, vDirectionalShadowCoord[0]);
+            #endif
+            float veil = (1.0 - open) * smoothstep(0.02, 0.3, dot(n, lamp)) * shade * smoothstep(0.0, 0.12, air);
+            gl_FragColor = vec4(mix(ink, vec3(0.157, 0.110, 0.031), veil), fade);
           }`,
       })
       const mesh = new Mesh(geo, mat)
       mesh.frustumCulled = false
-      mesh.castShadow = true
+      mesh.castShadow = true; mesh.receiveShadow = true
       mesh.customDepthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: tex[0], alphaTest: 0.5, side: DoubleSide })
       scene.add(mesh)
       const me = {
-        under: { left: false, right: false }, zl: 0, zr: 0,
+        under: { left: false, right: false }, zl: 0, zr: 0, air: 0, fade: 1, shade: 0, slack: 0,
         // p: how far through the turn. lag: how far the spine trails the hand. twist: how far the top trails the bottom.
-        set(p, { over, lag, twist, z }) { Object.assign(me, { p, over, lag, twist, z }) },
+        // air: how far off the paper it is (none lying on either pile). fade: how much of it is there, while it
+        // takes its leaf's place and gives it back.
+        set(p, { over, lag, twist, z }) { Object.assign(me, { p, over, lag, twist, z, air: Math.sin(Math.PI * Math.min(1, Math.max(0, p))) }) },
         place({ s, x, y }) {
           mesh.visible = me.p != null
           if (me.p == null) return
+          mat.uniforms.air.value = me.air; mat.uniforms.fade.value = me.fade; mat.uniforms.shade.value = me.shade; mat.uniforms.slack.value = me.slack; mat.transparent = me.fade < 1
           const w = (PW / COLS) * s
           for (let j = 0; j <= ROWS; j++) {
             const ly = -TOP + (j / ROWS) * (PH + TOP)
@@ -232,9 +271,17 @@ export function createTurner(book, angle) {
 
   function draw() {
     const at = view()
-    let left = false, right = false, zl = 0, zr = 0
-    for (const sh of sheets) { sh.place(at); left ||= sh.under.left; right ||= sh.under.right; zl = Math.max(zl, sh.zl); zr = Math.max(zr, sh.zr) }
+    let left = false, right = false, zl = 0, zr = 0, cast = 0
+    for (const sh of sheets) {
+      left ||= sh.under.left; right ||= sh.under.right; zl = Math.max(zl, sh.zl); zr = Math.max(zr, sh.zr)
+      // A sheet lying on the page throws no shadow: it gathers as the sheet leaves the paper and is gone as it lands.
+      if (sh.p != null) { const up = Math.min(1, sh.air / 0.16); cast = Math.max(cast, sh.fade * up * up * (3 - 2 * up)) }
+    }
+    under.left.material.opacity = under.right.material.opacity = 0.44 * cast
     const span = PW * at.s
+    // The margin a sheet reads its own shadow with: the soft edge's width on the page, as a part of the lamp's depth.
+    const slack = light.shadow.radius * (span * 2.6 / 1024) / 3000 * 1.4
+    for (const sh of sheets) { sh.shade = 0.44 * cast; sh.slack = slack; sh.place(at) }
     under.left.visible = left && sheets.size > 0; under.right.visible = right && sheets.size > 0
     under.left.scale.set(span, PH * at.s, 1); under.left.position.set(at.x - span / 2, -(at.y + PH * at.s / 2), zl + 0.5)
     under.right.scale.set(span, PH * at.s, 1); under.right.position.set(at.x + span / 2, -(at.y + PH * at.s / 2), zr + 0.5)

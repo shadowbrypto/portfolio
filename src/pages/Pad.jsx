@@ -51,11 +51,16 @@ const Pages = memo(function Pages() {
   )
 })
 
-const smooth = (x) => x * x * x * (x * (x * 6 - 15) + 10)
 const unit = (x) => Math.min(1, Math.max(0, x))
 const mix = (a, b, t) => a + (b - a) * unit(t)
 // A leaf let go: it leaves at the speed the finger had and settles onto the page.
-const fall = (g, launch) => { const g2 = g * g, g3 = g2 * g; return (g3 - 2 * g2 + g) * launch + (3 * g2 - 2 * g3) }
+// It comes down with speed left (LAND: half its mean speed), as a thing stopped by what it lands on; a page that
+// slows to nothing above the paper looks held there.
+const LAND = 0.5
+const fall = (g, launch) => { const g2 = g * g, g3 = g2 * g; return (g3 - 2 * g2 + g) * launch + (3 * g2 - 2 * g3) + (g3 - g2) * LAND }
+// A landed sheet goes out over the page it has become (HOLD ms, the first SURE of it whole, while the browser
+// paints the page), so its last trace is not taken away in one frame.
+const HOLD = 190, SURE = 50
 const LIFT = 0.12, CURL = 0.26, LEAN = 0.07
 const USED = "a, button, input, textarea, select, label, [data-still], .worldbox"
 
@@ -204,6 +209,14 @@ export default function Pad() {
       return T
     }
 
+    let tugged = []
+    const tug = (pull) => {
+      const v = pull > 0.002 ? pull.toFixed(3) : ""
+      const lying = v ? [...el.querySelectorAll(".face.lies")] : []
+      for (const f of tugged) if (!lying.includes(f)) f.style.removeProperty("--tug")
+      for (const f of lying) f.style.setProperty("--tug", v)
+      tugged = lying
+    }
     function frame(now) {
       raf = 0
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60
@@ -211,7 +224,10 @@ export default function Pad() {
       let changed = false
       for (const T of turns) {
         if (!T.sheet) continue
-        if (T.landed) { if (++T.landed > 3) { T.sheet.dispose(); T.dead = true } continue }
+        if (T.landed) {
+          if (now - T.landed > HOLD) { T.sheet.dispose(); T.dead = true } else T.sheet.fade = 1 - unit((now - T.landed - SURE) / (HOLD - SURE))
+          continue
+        }
         if (T.mode === "drag") {
           // Until the finger has moved it, a taken leaf is still the page lying there.
           if (!T.shown && Math.abs(T.target - T.base) < 0.003) continue
@@ -224,8 +240,8 @@ export default function Pad() {
         } else if (T.start != null) {
           if (T.sheet.twist > LEAN) T.sheet.twist = Math.max(LEAN, T.sheet.twist - dt * 0.6)
           const g = unit((now - T.start) / T.dur)
-          T.e = unit(T.from + (T.to - T.from) * (T.launch == null ? smooth(g) : fall(g, T.launch)))
-          if (g >= 1) { T.e = T.to; T.landed = 1; changed = true }
+          T.e = unit(T.from + (T.to - T.from) * fall(g, T.launch ?? 0))
+          if (g >= 1) { T.e = T.to; T.landed = now; changed = true }
         } else continue
         T.sheet.e = T.e
         T.sheet.on = true
@@ -238,6 +254,11 @@ export default function Pad() {
       gl.draw()
       // The page under a leaf is changed in the same frame as the leaf is drawn, so there is never neither.
       if (changed) lay()
+      // Leaves are bound together: one in the air pulls the two pages lying open up at the binding as it stands
+      // up, most when it stands straight. They say so by their shade (pad.css: --tug).
+      let pull = 0
+      for (const T of turns) if (T.sheet && T.shown && !T.landed) pull = Math.max(pull, Math.sin(Math.PI * unit(T.e - (T.sheet.forward ? 1 : -1) * (LEAVES[T.i].card ? 0.03 : 0.27) * Math.sin(Math.PI * T.e))))
+      tug(pull)
       const moving = turns.some((T) => T.sheet && (T.landed || T.mode !== "drag" || T.shown && Math.abs(T.target - T.e) > 0.0004))
       if (moving) kick(); else { last = 0; if (!turns.length && !waiting) warm() }
     }
