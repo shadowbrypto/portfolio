@@ -21,17 +21,11 @@ export const Doodle = {
   coffee: <span className="doodle beans" aria-hidden="true"><CoffeeBean weight="duotone" size={26} /><CoffeeBean weight="duotone" size={26} /><CoffeeBean weight="duotone" size={26} /></span>,
 }
 
-// The label of a school exercise book: its words printed, the rest filled in by hand.
+// The cover is plain black card: nothing is stuck to it. The page still has its heading, for a reader that is read to.
 export function CoverPage({ hint = "open it" }) {
   return (
     <>
-      <div className="nameplate">
-        <div className="school paper">
-          <div className="row"><span>Name</span><h1>{profile.name}</h1></div>
-          <div className="row small"><span>Subject</span><b>Profession and Personal</b></div>
-          <div className="row"><span>Year</span><b>{new Date().getFullYear()}</b><span className="second">Place</span><b>{profile.city}</b></div>
-        </div>
-      </div>
+      <h1 className="unseen">{profile.name}</h1>
       <p className="open-hint ef">{hint}</p>
     </>
   )

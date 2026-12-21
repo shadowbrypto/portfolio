@@ -204,14 +204,8 @@ const Leaves = memo(function Leaves() {
     <>
       <section className="leaf cover">
         <div className="face recto card">
-          {/* The label of a school exercise book: its words printed, the rest filled in by hand. */}
-          <div className="nameplate">
-            <div className="school paper">
-              <div className="row"><span>Name</span><h1>{profile.name}</h1></div>
-              <div className="row small"><span>Subject</span><b>Profession and Personal</b></div>
-              <div className="row"><span>Year</span><b>{new Date().getFullYear()}</b><span className="second">Place</span><b>{profile.city}</b></div>
-            </div>
-          </div>
+          {/* The cover is plain black card: nothing is stuck to it. The page still has its heading, for a reader that is read to. */}
+          <h1 className="unseen">{profile.name}</h1>
           <p className="open-hint ef">open it</p>
         </div>
         <div className="face verso card"><Inside /></div>

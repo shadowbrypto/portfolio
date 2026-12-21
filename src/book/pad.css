@@ -61,7 +61,7 @@ html, body { overscroll-behavior: none; }
 .pad .stamps.pile .stamp:nth-child(n) { --row: 0px; }
 .pad .stamps.pile .stamp:nth-child(even) { --row: 15px; z-index: 1; }
 .pad .stamps.pile .stamp:nth-child(odd) { z-index: 0; }
-.pad .stamps.pile .stamp:nth-child(n):hover, .pad .stamps.pile .stamp:nth-child(n):focus-visible { z-index: 3; }
+.pad .stamps.pile .stamp:nth-child(n):hover, .pad .stamps.pile .stamp:nth-child(n):focus-visible, .pad .stamps.pile .stamp:nth-child(n).same { z-index: 3; }
 
 /* Nothing waits under the back cover once it is the lower page's turn to be empty. */
 .pad-book.back .face.near:not(.lies) { visibility: hidden; }

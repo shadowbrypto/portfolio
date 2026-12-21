@@ -115,6 +115,8 @@ export default function CoffeeMap() {
       const same = JSON.stringify(what) === JSON.stringify(shown)
       shown = what
       stamps.forEach((s, i) => s.classList.toggle("lit", what.coffee === i || (what.town != null && TOWNS[what.town].coffees.includes(i))))
+      // A town on the map picks out every coffee bought there: those stamps come to the top of the pile together.
+      stamps.forEach((s, i) => s.classList.toggle("same", what.town != null && TOWNS[what.town].coffees.includes(i)))
       dots.forEach((d, i) => d.classList.toggle("here", what.town === i || (what.coffee != null && townOf(what.coffee) === i)))
       const to = note()
       // No coffee yet: the facing page says so and shows nothing else.
