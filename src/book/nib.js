@@ -525,6 +525,8 @@ export function startCursor() {
     place()
     // The pen lifts where the page controls are, so their words stay readable.
     if (writing && e.target.closest?.("nav")) up()
+    // A finger that reaches the book lifts the pen: a touch keeps its first target, so ask what is under it now.
+    if (writing && e.pointerType === "touch" && document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-hand]")) up()
     if (writing) {
       const p = writing.points[writing.points.length - 1], q = point(e, 1), d = Math.hypot(q[0] - p[0], q[1] - p[1])
       if (d > 1.2) {
@@ -603,6 +605,8 @@ export function startCursor() {
     .nib-ink { transition: opacity 260ms; }
     html[data-pad="open"] .pentest, html[data-pad="open"] .deskhint { opacity: 0; visibility: hidden; pointer-events: none; }
     html[data-pad="open"] .nib-ink { opacity: 0; }
+    /* On a phone the ink lies on the desk, under the book: nothing is ever written on the book. */
+    html[data-pad] .nib-ink { z-index: 0; }
     html, body { touch-action: pinch-zoom; }`
   const hint = document.createElement("aside")
   hint.className = "deskhint paper"
