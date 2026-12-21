@@ -227,21 +227,6 @@
     "note": "Northern most roastery in the world"
   },
   {
-    "name": "Brewtiful",
-    "roaster": "Spojka",
-    "origin": "Dunno",
-    "roast": "light",
-    "brew": "filter",
-    "rating": 5,
-    "place": "Bratislava",
-    "at": [
-      17.12,
-      48.15
-    ],
-    "photo": "img-7478.jpg",
-    "note": "Most funkiest coffee ever"
-  },
-  {
     "name": "Shoondisha",
     "roaster": "The Miners",
     "origin": "Ethiopia",
