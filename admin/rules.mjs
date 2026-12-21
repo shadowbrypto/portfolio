@@ -3,6 +3,9 @@
 export const FILES = ["profile", "work", "photos", "coffee"]            // src/content/<name>.json
 export const FOLDERS = ["about", "work", "photos", "coffee"]            // public/<folder>/
 export const PICTURE = /\.(jpe?g|png|webp)$/
+// The one thing kept that is not a picture: the owner's CV, a PDF, in public/about/ only.
+export const DOCUMENT = /\.pdf$/
+export const DOCUMENT_FOLDER = "about"
 
 export const refuse = (status, message) => Object.assign(new Error(message), { status })
 
@@ -24,10 +27,14 @@ export function isPicture(bytes) {
   return at(0, 0xff, 0xd8, 0xff) || at(0, 0x89, 0x50, 0x4e, 0x47) || (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50))
 }
 
+// A PDF likewise: by its first bytes ("%PDF-").
+export const isPdf = (b) => b.length > 5 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d
+
 // The name a picture is kept under: tidy, and never over another picture ("bag.jpg", then "bag-2.jpg").
-export async function freeName(asked, taken) {
+// With `doc` it is the CV's name instead, which must end in .pdf.
+export async function freeName(asked, taken, doc = false) {
   let name = tidy(asked)
-  if (!PICTURE.test(name)) throw refuse(400, "Pictures must be JPEG, PNG or WebP.")
+  if (doc ? !DOCUMENT.test(name) : !PICTURE.test(name)) throw refuse(400, doc ? "The CV must be a PDF." : "Pictures must be JPEG, PNG or WebP.")
   const ext = name.slice(name.lastIndexOf(".")), stem = name.slice(0, -ext.length) || "picture"
   name = stem + ext
   for (let n = 2; await taken(name); n++) { if (n > 200) throw refuse(409, "Too many pictures with that name."); name = `${stem}-${n}${ext}` }

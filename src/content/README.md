@@ -37,6 +37,8 @@ itself. Keep such pictures to about that size or run them through the admin page
 - `name`: on the cover's label and in the browser tab. `short`: as the greeting says it.
 - `headline`: the first sentence of About Me. `city`: where you are.
 - `photo`: your photograph, in `public/about/` (optional). `caption`: the words under it (optional).
+- `cv`: your CV, a PDF in `public/about/` (optional). With one, a kraft pocket is glued inside the back cover with the CV in it;
+  a click on it downloads the file. Without one the back cover is plain card. The admin page takes a PDF of up to 4 MB.
 - `details`: a list of `{ "group", "title", "text" }` (neighbours with the same `group` share one inked box), the small things that went into the book. They are listed on the last
   page ("Well, if you've come this far"), which holds about seven. In `text`, `*stars*` put the words that matter in black ink. A colour
   written as `#27459b` gets a dab of that colour before it. It is written in that colour. A detail whose title has "bookmark" in it shows the

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, ArrowRight, ArrowUpRight, CaretRight, Check, CoffeeBean, Fingerprint, MapPin, Plus, SignOut, Star, Trash, UploadSimple, WarningCircle } from "@phosphor-icons/react"
+import { ArrowLeft, ArrowRight, ArrowUpRight, CaretRight, Check, CoffeeBean, FilePdf, Fingerprint, MapPin, Plus, SignOut, Star, Trash, UploadSimple, WarningCircle } from "@phosphor-icons/react"
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import paperCss from "../book/paper.css?inline"
 import adminCss from "./admin.css?inline"
@@ -28,6 +28,7 @@ const TABS = [
         fields: [
           { key: "photo", label: "Your photograph", type: "picture", edge: 1200, hint: "Upright works best. It is shown as an instant print." },
           { key: "caption", label: "Written under the photograph", type: "text" },
+          { key: "cv", label: "Your CV, in the pocket inside the back cover", type: "document", hint: "A PDF, 4 MB at most. Without one the back cover has no pocket." },
           { key: "name", label: "Name, on the cover and in the browser tab", type: "text", need: true },
           { key: "short", label: "Name, as the greeting says it", type: "text", need: true },
           { key: "headline", label: "First sentence of the page", type: "long", need: true },
@@ -206,6 +207,36 @@ function Picture({ field, part, value, onPick }) {
   )
 }
 
+// The one file that is not a picture: the CV, a PDF, sent as it is.
+function Document({ field, part, value, onPick }) {
+  const [state, setState] = useState({ busy: false, error: "" })
+  const [over, setOver] = useState(false)
+  const input = useRef(null)
+  async function take(file) {
+    if (!file) return
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) return setState({ busy: false, error: "The CV must be a PDF." })
+    if (file.size > 4 << 20) return setState({ busy: false, error: "That PDF is too large (4 MB at most)." })
+    setState({ busy: true, error: "" })
+    try {
+      const { name } = await ask("POST", `upload/${part.folder}?doc&name=${encodeURIComponent("cv.pdf")}`, file, "application/pdf")
+      onPick(name)
+      setState({ busy: false, error: "" })
+    } catch (err) { setState({ busy: false, error: err.message }) }
+  }
+  return (
+    <div className={over ? "picture over" : "picture"} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]) }}>
+      <div>
+        <button type="button" className="btn" disabled={state.busy} onClick={() => input.current.click()}><FilePdf weight="fill" size={17} aria-hidden="true" />{state.busy ? "Sending…" : value ? "Change the PDF" : "Choose a PDF"}</button>
+        {value && <button type="button" className="quiet" onClick={() => onPick("")}>Take it out of the book</button>}
+        <p className="hint ef">Or drop one here. {field.hint}</p>
+        {value && <p className="hint ef">Kept as public/{part.folder}/{value}</p>}
+        {state.error && <p className="wrong"><WarningCircle weight="fill" size={17} aria-hidden="true" />{state.error}</p>}
+        <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { take(e.target.files[0]); e.target.value = "" }} />
+      </div>
+    </div>
+  )
+}
+
 function Spot({ value, onChange }) {
   const svg = useRef(null)
   const at = Array.isArray(value) && value.length === 2 ? value : null
@@ -335,6 +366,7 @@ function Field({ field, part, entry, set, towns, list }) {
   const id = `f-${part.id}-${field.key}`
   const put = (v, more = {}) => set({ ...entry, ...more, [field.key]: v })
   if (field.type === "picture") return <div className="field"><span className="k ef">{field.label}</span><Picture field={field} part={part} value={value} onPick={(name, more) => put(name, more)} /></div>
+  if (field.type === "document") return <div className="field"><span className="k ef">{field.label}</span><Document field={field} part={part} value={value} onPick={(name) => put(name)} /></div>
   if (field.type === "spot") return <div className="field"><span className="k ef">{field.label}</span><Spot value={value} onChange={put} /></div>
   if (field.type === "choice") return (
     <div className={field.half ? "field half" : "field"}><span className="k ef">{field.label}</span>

@@ -5,7 +5,7 @@ import bookCss from "../book/book.css?inline"
 import padCss from "../book/pad.css?inline"
 import { layPaper, takeUpPen } from "../book/paper"
 import { profile } from "../content"
-import { Inside, SoFar } from "./Book"
+import { Inside, Pocket, SoFar } from "./Book"
 import { AboutPage, CoffeeNotePage, CoffeePage, CoverPage, JobsPage, PhotoPage, PrintsPage, SidePage } from "./Pages"
 import { shoot } from "../book/shot"
 
@@ -28,7 +28,7 @@ const LEAVES = [
   // As on the desk: a blank opening after the last section, then the last page, then the back cover, which shuts.
   { recto: <CoffeeNotePage />, verso: null },
   { recto: null, verso: <SoFar /> },
-  { card: true, recto: null, verso: <div className="label paper"><p className="ef">the end, for now</p><p><button type="button" className="link" data-again="">open it again</button></p></div> },
+  { card: true, recto: <Pocket />, verso: <div className="label paper"><p className="ef">the end, for now</p><p><button type="button" className="link" data-again="">open it again</button></p></div> },
 ]
 const LAST = LEAVES.length
 // How many leaves are turned when each section lies open, and the address and name of each opening.
@@ -209,13 +209,15 @@ export default function Pad() {
       return T
     }
 
-    let tugged = []
+    // The more shade a page has at the binding while the leaf next to it pulls it up: a sheet of its own over each
+    // page (pad.css: .pad-swell), so the page itself is never drawn again for it. Card is stiff and has none.
+    const swell = ["up", "down"].map((side) => { const d = document.createElement("div"); d.className = `pad-swell ${side}`; d.inert = true; el.append(d); return d })
+    let swelled = ["", ""]
     const tug = (pull) => {
-      const v = pull > 0.002 ? pull.toFixed(3) : ""
-      const lying = v ? [...el.querySelectorAll(".face.lies")] : []
-      for (const f of tugged) if (!lying.includes(f)) f.style.removeProperty("--tug")
-      for (const f of lying) f.style.setProperty("--tug", v)
-      tugged = lying
+      const on = pull > 0.002
+      const now = [on && el.querySelector("[data-verso].lies.paper") ? pull.toFixed(2) : "", on && el.querySelector("[data-recto].lies.paper") ? pull.toFixed(2) : ""]
+      now.forEach((v, k) => { if (v !== swelled[k]) swell[k].style.opacity = v })
+      swelled = now
     }
     function frame(now) {
       raf = 0
@@ -489,7 +491,7 @@ export default function Pad() {
       el.removeEventListener("pagechange", changedPage)
       el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up)
       el.removeEventListener("click", click, true); el.removeEventListener("contextmenu", menu); el.removeEventListener("dragstart", carry); removeEventListener("keydown", key)
-      gl?.dispose()
+      gl?.dispose(); swell.forEach((d) => d.remove())
     }
   }, [])
 

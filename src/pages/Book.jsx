@@ -1,12 +1,12 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useLocation, useNavigate, Link } from "react-router-dom"
-import { ArrowLeft, ArrowRight, ArrowUpRight, Briefcase, Camera, Coffee, CoffeeBean, EnvelopeSimple, GithubLogo, Globe, InstagramLogo, LinkedinLogo, MapPin, XLogo } from "@phosphor-icons/react"
+import { ArrowLeft, ArrowRight, ArrowUpRight, Briefcase, Camera, Coffee, CoffeeBean, DownloadSimple, EnvelopeSimple, GithubLogo, Globe, InstagramLogo, LinkedinLogo, MapPin, XLogo } from "@phosphor-icons/react"
 import paperCss from "../book/paper.css?inline"
 import bookCss from "../book/book.css?inline"
 import { layPaper, still, takeUpPen } from "../book/paper"
 import { mountBook } from "../book/engine"
 import { loops } from "../book/nib"
-import { bagUrl, coffees, jobs, linkHref, orFull, smallBagUrl, photoUrl, photos, portraitUrl, profile, projects, shotUrl } from "../content"
+import { bagUrl, coffees, cvUrl, jobs, linkHref, orFull, smallBagUrl, photoUrl, photos, portraitUrl, profile, projects, shotUrl } from "../content"
 import CoffeeMap, { CoffeeNote } from "./CoffeeMap"
 import { PhotoPrint, PhotoSheet } from "./Photos"
 import { Doodle } from "./Pages"
@@ -199,6 +199,19 @@ export function SoFar() {
   )
 }
 
+// The pocket inside the back cover: a small kraft pocket glued to the card, with the CV in it as a small card of
+// which only the top edge shows. The whole pocket is the link; the card inside it is what moves. Without a CV there
+// is no pocket.
+export function Pocket() {
+  if (!profile.cv) return null
+  return (
+    <a className="pocket" href={cvUrl(profile.cv)} download={`${profile.name.trim().replace(/\s+/g, "-")}-CV.pdf`} aria-label="Curriculum vitae: keep a copy (PDF)">
+      <span className="cv"><b>CV</b><span><DownloadSimple weight="fill" size={13} aria-hidden="true" />keep a copy</span></span>
+      <i aria-hidden="true" />
+    </a>
+  )
+}
+
 const Leaves = memo(function Leaves() {
   return (
     <>
@@ -302,7 +315,7 @@ const Leaves = memo(function Leaves() {
       </section>
 
       <section className="leaf cover rear">
-        <div className="face recto card"></div>
+        <div className="face recto card"><Pocket /></div>
         <div className="face verso card">
           <div className="label paper"><p className="ef">the end, for now</p><p><button className="link" id="again">open it again</button></p></div>
         </div>

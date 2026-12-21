@@ -5,6 +5,7 @@
   "city": "Nuremberg",
   "photo": "me.jpg",
   "caption": "me, in the snow",
+  "cv": "",
   "links": [
     {
       "label": "GitHub",

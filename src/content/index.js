@@ -12,6 +12,7 @@ export const { jobs, projects } = work
 // Where each kind of picture is kept, under public/.
 const file = (folder) => (name) => (name ? `${import.meta.env.BASE_URL}${folder}/${name}` : "")
 export const portraitUrl = file("about")
+export const cvUrl = file("about")
 export const shotUrl = file("work")
 export const photoUrl = file("photos")
 export const bagUrl = file("coffee")

@@ -12,7 +12,7 @@
 //  - The GitHub token stays on the host. It is never sent to the browser.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server"
-import { FILES, FOLDERS, checked, freeName, isPicture, refuse } from "./rules.mjs"
+import { DOCUMENT_FOLDER, FILES, FOLDERS, checked, freeName, isPdf, isPicture, refuse } from "./rules.mjs"
 
 const HOURS = 12                    // how long a sign-in lasts
 const MINUTES = 5                   // how long there is to answer the passkey prompt
@@ -164,12 +164,15 @@ export function createAdmin({ env, store, fetch: net = fetch, now = () => Date.n
       }
       if (what === "upload" && FOLDERS.includes(name) && method === "POST") {
         const bytes = new Uint8Array(await request.arrayBuffer())
-        if (bytes.length > MOST.picture) throw refuse(413, "That picture is too large.")
-        if (!isPicture(bytes)) throw refuse(400, "Pictures must be JPEG, PNG or WebP.")
+        // doc: the CV, a PDF, kept in public/about/ and nowhere else.
+        const doc = url.searchParams.has("doc")
+        if (bytes.length > MOST.picture) throw refuse(413, doc ? "That PDF is too large (4 MB at most)." : "That picture is too large.")
+        if (doc) { if (name !== DOCUMENT_FOLDER || url.searchParams.has("small")) throw refuse(400, "A PDF is kept only as the CV."); if (!isPdf(bytes)) throw refuse(400, "The CV must be a PDF.") }
+        else if (!isPicture(bytes)) throw refuse(400, "Pictures must be JPEG, PNG or WebP.")
         // small: the little copy of a picture already kept, under <folder>/small/ with the same name; it replaces an
         // earlier one of that name.
         const small = url.searchParams.has("small"), dir = `public/${name}${small ? "/small" : ""}`
-        const file = await freeName(url.searchParams.get("name") || "picture.jpg", async (n) => !small && !!(await look(`${dir}/${n}`)))
+        const file = await freeName(url.searchParams.get("name") || "picture.jpg", async (n) => !small && !!(await look(`${dir}/${n}`)), doc)
         // The picture alone does not rebuild the site: the save that names it does, and takes the picture with it.
         await put(`${dir}/${file}`, bytes, `Add ${name}${small ? "/small" : ""}/${file} from the admin page [skip netlify]`)
         return send(200, { name: file })

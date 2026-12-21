@@ -81,20 +81,20 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   const turns = []
   let raf = 0, due = false
   // Leaves are bound together: one that is turned pulls the page on either side of it up at the spine as it stands
-  // up, most when it stands straight, and lets it lie as it comes down. The page says so by its shade (book.css: --tug).
-  const tugged = new Map()
+  // up, most when it stands straight, and lets it lie as it comes down. The page says so by more shade at the gutter:
+  // a sheet of its own over each pile (book.css: .swell), so the page itself is never drawn again for it.
+  const swell = Object.fromEntries(["left", "right"].map((side) => { const el = document.createElement("div"); el.className = `swell ${side}`; el.inert = true; book.append(el); return [side, el] }))
+  const swelled = { left: 0, right: 0 }
   function tug(pulls) {
-    for (const [leaf, was] of tugged) {
-      const v = pulls.get(leaf) || 0
-      if (Math.abs(v - was) < 0.004 && v) continue
-      if (v) { leaf.style.setProperty("--tug", v.toFixed(3)); tugged.set(leaf, v) } else { leaf.style.removeProperty("--tug"); tugged.delete(leaf) }
+    for (const side of ["left", "right"]) {
+      if (Math.abs(pulls[side] - swelled[side]) < 0.004 && pulls[side]) continue
+      swelled[side] = pulls[side]; swell[side].style.opacity = pulls[side] ? pulls[side].toFixed(3) : ""
     }
-    for (const [leaf, v] of pulls) if (v && !tugged.has(leaf)) { leaf.style.setProperty("--tug", v.toFixed(3)); tugged.set(leaf, v) }
   }
   function frame(now) {
     raf = 0
     if (!alive) return
-    const shadow = { left: 0, right: 0 }, pulls = new Map()
+    const shadow = { left: 0, right: 0 }, pulls = { left: 0, right: 0 }
     const flying = new Set(turns.filter((t) => performance.now() >= t.at).map((t) => t.i))
     for (let n = turns.length - 1; n >= 0; n--) {
       const t = turns[n]
@@ -166,7 +166,8 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       if (t.sheet) t.sheet.under = t.under
       const from = t.over ? zRight(t.i) : zLeft(t.i), to = t.over ? zLeft(t.i) : zRight(t.i)
       const pull = Math.sin(angle(0, p, t.lag, t.over) * Math.PI / 180)
-      for (const j of [t.i - 1, t.i + 1]) if (pull > 0.002 && leaves[j] && !flying.has(j)) pulls.set(leaves[j], Math.max(pulls.get(leaves[j]) || 0, pull))
+      // The page lying next to it on each side, if it is paper (card is stiff) and not itself in the air.
+      for (const [j, side] of [[t.i - 1, "left"], [t.i + 1, "right"]]) if (pull > 0.002 && leaves[j] && !flying.has(j) && !leaves[j].classList.contains("cover")) pulls[side] = Math.max(pulls[side], pull)
       if (t.sheet) {
         t.sheet.zl = t.i > 0 ? zLeft(t.i - 1) : 0; t.sheet.zr = t.i < N - 1 ? zRight(t.i + 1) : 0
         t.sheet.set(p, { over: t.over, lag: t.lag, twist: t.twist, z: from + (to - from) * smooth(p) + Math.sin(Math.PI * p) * 3 })
@@ -274,6 +275,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     book.querySelector("#castr").classList.toggle("on", turned < N)
     book.querySelector("#castl").classList.toggle("on", turned > 0)
     falls.right.style.transform = `translateZ(${hr + 0.4}px)`; falls.left.style.transform = `translateZ(${hl + 0.4}px)`
+    swell.right.style.transform = `translateZ(${hr + 0.3}px)`; swell.left.style.transform = `translateZ(${hl + 0.3}px)`
     // While pages are in the air no bookmark changes its look: the page that leaves is carried off as it lay, and
     // the others change only once a page has come down (see light).
     if (!turns.length) light()
@@ -513,7 +515,8 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
       for (const t of turns) { t.root?.remove(); t.sheet?.dispose() }
       turns.length = 0
       GL?.dispose(); GL = null
-      for (const leaf of leaves) { leaf.style.transform = ""; leaf.style.visibility = ""; leaf.style.removeProperty("--tug"); leaf.classList.remove("peeking") }
+      for (const leaf of leaves) { leaf.style.transform = ""; leaf.style.visibility = ""; leaf.classList.remove("peeking") }
+      swell.left.remove(); swell.right.remove()
       for (const face of book.querySelectorAll(".face")) { face.classList.remove("seen", "done"); delete face.dataset.seen; face.inert = false }
     },
   }

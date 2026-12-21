@@ -28,9 +28,14 @@ html, body { overscroll-behavior: none; }
 .pad .face.verso::before { top: auto; bottom: 0; background: linear-gradient(to top, rgba(50, 38, 14, 0.2), rgba(50, 38, 14, 0.05) 22px, transparent); }
 /* The hump, as on the desk (book.css): the lamp is at the head of the screen, so the upper page goes down into the
    binding turned away from it and has the long shade, and the lower page comes up out of it facing the lamp: a
-   short close shade and light on the rise. It swells while the leaf next to it is turned (--tug, on the face). */
-.pad .face.paper::before { height: 96px; transform: scaleY(calc(1 + 0.4 * var(--tug, 0))); transform-origin: 50% 0; background: linear-gradient(to bottom, transparent 4px, rgba(255, 253, 244, 0.32) 15px, rgba(255, 253, 244, 0.16) 30px, transparent 62px), linear-gradient(to bottom, rgba(50, 38, 14, 0.27), rgba(50, 38, 14, 0.1) 7px, rgba(50, 38, 14, 0.035) 16px, transparent 28px); }
-.pad .face.verso.paper::before { transform-origin: 50% 100%; background: linear-gradient(to top, rgba(50, 38, 14, 0.31), rgba(50, 38, 14, 0.16) 11px, rgba(50, 38, 14, 0.08) 30px, rgba(50, 38, 14, 0.03) 58px, transparent); }
+   short close shade and light on the rise. While the leaf next to a page is turned the page is pulled up and has more
+   shade: a sheet of its own over each page (.pad-swell, made by Pad.jsx), of which only the opacity ever changes, so
+   nothing on the page is drawn again for it. */
+.pad .face.paper::before { height: 96px; background: linear-gradient(to bottom, transparent 4px, rgba(255, 253, 244, 0.32) 15px, rgba(255, 253, 244, 0.16) 30px, transparent 62px), linear-gradient(to bottom, rgba(50, 38, 14, 0.27), rgba(50, 38, 14, 0.1) 7px, rgba(50, 38, 14, 0.035) 16px, transparent 28px); }
+.pad .face.verso.paper::before { background: linear-gradient(to top, rgba(50, 38, 14, 0.31), rgba(50, 38, 14, 0.16) 11px, rgba(50, 38, 14, 0.08) 30px, rgba(50, 38, 14, 0.03) 58px, transparent); }
+.pad-swell { position: absolute; left: 0; width: var(--pw, 480px); height: 134px; z-index: 6; pointer-events: none; opacity: 0; will-change: opacity; }
+.pad-swell.down { top: 600px; background: linear-gradient(to bottom, rgba(50, 38, 14, 0.1), rgba(50, 38, 14, 0.045) 26%, rgba(50, 38, 14, 0.015) 58%, transparent); }
+.pad-swell.up { top: 466px; background: linear-gradient(to top, rgba(50, 38, 14, 0.12), rgba(50, 38, 14, 0.06) 28%, rgba(50, 38, 14, 0.02) 60%, transparent); }
 .pad .face.paper::after { display: none; }
 .pad .open-hint { bottom: 40px; }
 .pad .foot { display: none; }
@@ -108,3 +113,8 @@ html, body { overscroll-behavior: none; }
 .pad .sofar { margin-top: 7px; }
 .pad .sofar .boxed { margin-bottom: 6px; padding-bottom: 5px; }
 .pad .sofar li { margin-top: 3px; }
+
+/* The pocket inside the back cover, in the middle of the wider page. */
+.pad .pocket { left: calc(50% - 62px); bottom: 110px; cursor: pointer; }
+/* No pointer rests on a phone: the card stands far enough out to be read as it is. */
+.pad .pocket .cv { translate: 0 -56px; }

@@ -4,7 +4,7 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 
-import { FILES, FOLDERS, checked, freeName, isPicture, refuse } from "./rules.mjs"
+import { DOCUMENT_FOLDER, FILES, FOLDERS, checked, freeName, isPdf, isPicture, refuse } from "./rules.mjs"
 
 const MOST = { json: 2 << 20, picture: 20 << 20 }
 const KEPT = 30                                                  // earlier versions kept of each file
@@ -37,11 +37,13 @@ export default function adminApi() {
 
   // small: the little copy of a picture already kept (for the small prints and stamps), under <folder>/small/ with
   // the same name; it replaces an earlier one of that name.
-  async function upload(folder, asked, bytes, small) {
-    if (!isPicture(bytes)) throw refuse(400, "Pictures must be JPEG, PNG or WebP.")
+  // doc: the CV, a PDF, kept in public/about/ and nowhere else.
+  async function upload(folder, asked, bytes, small, doc) {
+    if (doc) { if (folder !== DOCUMENT_FOLDER || small) throw refuse(400, "A PDF is kept only as the CV."); if (!isPdf(bytes)) throw refuse(400, "The CV must be a PDF.") }
+    else if (!isPicture(bytes)) throw refuse(400, "Pictures must be JPEG, PNG or WebP.")
     const dir = path.join(root, "public", folder, small ? "small" : "")
     await fs.mkdir(dir, { recursive: true })
-    const name = await freeName(asked, (n) => !small && fs.stat(path.join(dir, n)).then(() => true, () => false))
+    const name = await freeName(asked, (n) => !small && fs.stat(path.join(dir, n)).then(() => true, () => false), doc)
     await fs.writeFile(path.join(dir, name), bytes)
     return name
   }
@@ -69,7 +71,7 @@ export default function adminApi() {
             return send(200, all)
           }
           if (what === "content" && FILES.includes(name) && req.method === "PUT") return send(200, await save(name, (await body(req, MOST.json)).toString("utf8")))
-          if (what === "upload" && FOLDERS.includes(name) && req.method === "POST") return send(200, { name: await upload(name, url.searchParams.get("name") || "picture.jpg", await body(req, MOST.picture), url.searchParams.has("small")) })
+          if (what === "upload" && FOLDERS.includes(name) && req.method === "POST") return send(200, { name: await upload(name, url.searchParams.get("name") || "picture.jpg", await body(req, MOST.picture), url.searchParams.has("small"), url.searchParams.has("doc")) })
           throw refuse(404, "No such thing.")
         } catch (err) { send(err.status || 500, { error: err.message || "Something went wrong." }) }
       })
