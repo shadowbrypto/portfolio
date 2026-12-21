@@ -47,9 +47,12 @@
   .cast.left, .fall.left { border-radius: var(--corner) 0 0 var(--corner); }
   .face.paper { box-shadow: 0 0 0 0.5px var(--paper-edge), inset 0 -1px 0 rgba(120, 100, 60, 0.16); color: var(--black); }
   .verso { transform: rotateY(180deg); padding: 32px 46px 30px 30px; }
-  /* Inside the book the pointer is a hand: it turns pages and does not write. Phosphor Icons (MIT), fill weight. */
-  .recto { cursor: url("/paper/hand-swipe-left.svg") 13 8, pointer; }
-  .verso { cursor: url("/paper/hand-swipe-right.svg") 13 8, pointer; }
+  /* Inside the book nothing writes. The pointer is the ordinary one, a pointing hand on what can be pressed, and
+     the turning hand only at a corner that turns the page (`at-corner`, set by the engine). Phosphor Icons (MIT),
+     fill weight. */
+  .recto, .verso { cursor: default; }
+  .recto.at-corner { cursor: url("/paper/hand-swipe-left.svg") 13 8, pointer; }
+  .verso.at-corner { cursor: url("/paper/hand-swipe-right.svg") 13 8, pointer; }
   .mark, .face a, .face button { cursor: url("/paper/hand-pointing.svg") 15 5, pointer; }
   /* The gutter: every page rolls down into the spine, and the light goes with it. */
   /* Not a ruled band: the fall-off is long and soft, and the page does not lie evenly down its height: it dips a
@@ -92,7 +95,7 @@
   .unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The slip inside the back cover: "the end, for now". */
   .label { position: absolute; left: 110px; right: 110px; bottom: 70px; padding: 10px 18px 12px; color: var(--black); rotate: 0.5deg; text-align: center; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
-    .open-hint { pointer-events: none; position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; color: rgba(247, 243, 234, 0.5); }
+    .open-hint { position: absolute; left: 50%; translate: -50% 0; bottom: 24px; padding: 6px 14px; cursor: url("/paper/hand-pointing.svg") 15 5, pointer; text-align: center; color: rgba(247, 243, 234, 0.5); }
 
   /* Bookmarks: the corner bookmarks my sister drew, as she drew them, one drawing each: a triangle standing above the
      page it marks, the name on a small label pasted at its foot. They turn with their page. */

@@ -11,7 +11,7 @@ const KEY = "nib-cursor"
 // The nib alone, cut from a 1926 engraving of a Wahl pen (Wikimedia Commons, public domain) and turned so its
 // point is at the top left. side is its size on screen, tip is where the point is.
 const ART = {
-  "wahl-nib": { src: "/paper/cursors/wahl-nib.png?v=3", side: 54, tip: [0.333, 0.018] },
+  "wahl-nib": { src: "/paper/cursors/wahl-nib.png?v=4", side: 54, tip: [0.333, 0.018] },
 }
 const CHOSEN = 2
 const defaults = { on: true, look: "wahl-nib", size: "F", ink: "blue" }

@@ -314,11 +314,11 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   // (on), the left-hand page by its bottom left (back). A click or a rest of the pointer anywhere else on the paper
   // is never taken for a turn. The shut book is the exception: its cover opens from anywhere on it.
   const CORNER = 0.3
-  const corner = (e, face) => {
-    if (!turned || turned === N) return true
+  const nook = (e, face) => {
     const r = face.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
     return y > 1 - CORNER && (face.classList.contains("verso") ? x < CORNER : x > 1 - CORNER)
   }
+  const corner = (e, face) => !turned || turned === N || nook(e, face)
   const click = (e) => {
     // The lift of a finger that has just turned the page is not also a tap on what lay under it.
     if (e.timeStamp - swiped < 400 || e.timeStamp - held < 400) { e.preventDefault(); return }
@@ -393,6 +393,16 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   // It is steady: it comes up only when the pointer has rested a moment on a bare part of the page, and once up
   // it stays up while the pointer is anywhere on that page (over its links, its map, its stamps), going down only
   // when the pointer has plainly left the page.
+  // The pointer says where a page can be taken: it is the turning hand only at the corner that lifts, the cover's
+  // too, and the ordinary pointer on the rest of the page.
+  let cornered = null
+  const reach = (e) => {
+    const face = e.pointerType === "mouse" ? e.target.closest?.(".leaf .face") : null
+    const at = face && !face.inert && nook(e, face) ? face : null
+    if (at === cornered) return
+    cornered?.classList.remove("at-corner"); at?.classList.add("at-corner"); cornered = at
+  }
+  addEventListener("pointermove", reach, { passive: true })
   let rise = 0, sink = 0, wanted = null
   const lower = () => { clearTimeout(rise); wanted = null; if (!sink) sink = setTimeout(() => { sink = 0; down_() }, 220) }
   const hover = (e) => {
@@ -404,8 +414,8 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     // The stamps inside the cover stir under the pointer themselves, which a lifted page (a picture of it) would
     // hide: over them the page lies down and stays down.
     if (e.target.closest(".few .stamp")) return lower()
-    // Only the corner that turns the page lifts it.
-    if (!corner(e, face)) return lower()
+    // Only the corner that turns the page lifts it, the cover's too (though a click opens the cover from anywhere).
+    if (!nook(e, face)) return lower()
     const here = turns.find((t) => t.peek && t.leaf === leaf && t.over === over)
     if (here?.want) { clearTimeout(sink); sink = 0; return }
     if (e.target.closest("a, button, [data-still], .worldbox")) return lower()
@@ -465,7 +475,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     // For tests: the turns under way, and a way to draw a chosen moment.
     turns, frame, get gl() { return GL },
     destroy() {
-      alive = false; removeEventListener("pointermove", stir)
+      alive = false; removeEventListener("pointermove", stir); removeEventListener("pointermove", reach); cornered?.classList.remove("at-corner")
       cancelAnimationFrame(raf)
       book.removeEventListener("click", click)
       book.removeEventListener("pointerdown", down); book.removeEventListener("pointerup", up); book.removeEventListener("pointercancel", up)
