@@ -174,232 +174,166 @@ export function startCursor() {
   const tipWidth = () => LINE[o.size] || LINE.F
 
   // ---- Ink in paper ----
-  // A resting nib is a source of ink and the paper drinks it by capillary action. What is taken from the physics:
-  // the front goes as the square root of time (Lucas-Washburn: quick at first, then slower and slower); it does
-  // not advance evenly but is pinned here and there and then breaks through (each direction has its own stalls);
-  // it runs further along the fibres than across them; thin fingers feather out along single fibres, fork and
-  // stall; a speck or two comes up a little way off; and as it dries the wet, darker middle shrinks while pigment
-  // is carried to the edge and leaves a slightly darker rim. Everything is worked out from where the nib was put
-  // down and for how long, so the same blot is drawn again on the next visit and nothing more needs keeping.
-  const SOAK = 14000, FLOOD = 30000, CREEP = 2600, TAU = Math.PI * 2
+  // A resting nib is a source of ink and the paper drinks it by capillary action. Nothing of the blot is drawn:
+  // the ink is let through a sheet of paper, half a pixel at a time, and the blot is wherever it has got to.
+  // The sheet is the desk itself, worked out from the place: denser and looser patches a few millimetres across,
+  // fibres lying mostly along the grain with others across them, and here and there a single fibre that carries
+  // ink ahead of the rest. Ink reaches each bit of paper by the quickest way through what lies between (the
+  // shortest path, found outwards from the nib), so the front is held where the paper is dense, goes round and
+  // closes behind, runs out along fibres and feathers, and its edge is the paper's and stays as fine however
+  // large the blot. How far it has got goes as the square root of the time (Lucas-Washburn: quick at first, then
+  // ever slower), since the ink has further to be drawn; it never speeds up. As it dries, the edge dries first
+  // and the middle last, and pigment carried outwards leaves a darker rim, widest where the front was held.
+  // Everything follows from where the nib was put down and for how long, so the same blot comes back next visit.
+  const CREEP = 2600, TAU = Math.PI * 2
   const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x) }
   const lattice = (ix, iy) => { let h = (Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+  const cloud = (a, b) => { const ia = Math.floor(a), ib = Math.floor(b), fa = a - ia, fb = b - ib, sa = fa * fa * (3 - 2 * fa), sb = fb * fb * (3 - 2 * fb); const t = lattice(ia, ib), l = lattice(ia, ib + 1); const top = t + (lattice(ia + 1, ib) - t) * sa; return top + (l + (lattice(ia + 1, ib + 1) - l) * sa - top) * sb }
   // The way the fibres lie changes slowly across the desk, so blots near one another lean the same way.
-  function grainAt(x, y) {
-    const gx = x / 230, gy = y / 230, ix = Math.floor(gx), iy = Math.floor(gy), sx = smooth(gx - ix), sy = smooth(gy - iy)
-    const top = lattice(ix, iy) + (lattice(ix + 1, iy) - lattice(ix, iy)) * sx, low = lattice(ix, iy + 1) + (lattice(ix + 1, iy + 1) - lattice(ix, iy + 1)) * sx
-    return -0.2 + (top + (low - top) * sy - 0.5) * 2.4
-  }
-  // The paper's tooth: fibres a few pixels long lying along the grain. The edge of a blot takes its raggedness from
-  // the paper it has reached, not from the blot, so it changes as the front moves over it.
-  function tooth(x, y, grain) {
-    const c = Math.cos(grain), s = Math.sin(grain), u = (x * c + y * s), v = (-x * s + y * c)
-    const cell = (a, b) => { const ia = Math.floor(a), ib = Math.floor(b), sa = smooth(a - ia), sb = smooth(b - ib); const t = lattice(ia, ib) + (lattice(ia + 1, ib) - lattice(ia, ib)) * sa, l = lattice(ia, ib + 1) + (lattice(ia + 1, ib + 1) - lattice(ia, ib + 1)) * sa; return t + (l - t) * sb }
-    return (cell(u / 4.6, v / 1.7) - 0.5) * 1.3 + (cell(u / 11 + 40, v / 5 + 40) - 0.5) * 1.5
-  }
-  const wash = (least, t) => least + 1.25 * Math.sqrt(Math.max(0, t) / 1000)
-  // Held on, the ink never stops: besides soaking it goes on creeping outwards, faster and faster, and after
-  // half a minute it has taken the whole desk.
-  function flood(held) {
-    const on = held / FLOOD
-    const far = 2400 + Math.max(0, Math.hypot(innerWidth, innerHeight) * 1.4 - 2400) * smooth((on - 0.8) / 0.2)
-    return far * (Math.exp(6 * on) - 1) / (Math.exp(6) - 1)
-  }
-  function fibres(pt) {
+  function grainAt(x, y) { return -0.2 + (cloud(x / 230, y / 230) - 0.5) * 2.4 }
+  // A cell of paper is half a pixel. A step to each of sixteen neighbours, so the front is round and not eight-sided.
+  const CELL = 0.5, DENSE = 4.5, EDGE = DENSE * CELL
+  const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1], [2, 1], [1, 2], [-1, 2], [-2, 1], [-2, -1], [-1, -2], [1, -2], [2, -1]]
+  function soak(pt, w, least) {
     let seed = (Math.imul(Math.round(pt[0] * 10), 73856093) ^ Math.imul(Math.round(pt[1] * 10), 19349663)) >>> 0
     const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-    const grain = grainAt(pt[0], pt[1]) + (rnd() - 0.5) * 0.5
-    // What sort of blot this bit of paper makes: now and then nearly round, now and then one long runner,
-    // sometimes whiskery, mostly something in between.
-    const roll = rnd()
-    const kind = roll < 0.13 ? "round" : roll < 0.29 ? "runner" : roll < 0.5 ? "hairy" : "plain"
-    const round = kind === "round"
-    const along = (bias, spread) => rnd() < bias ? grain + (rnd() < 0.5 ? 0 : Math.PI) + (rnd() - 0.5) * spread : rnd() * TAU
-    const oval = round ? rnd() * 0.07 : 0.06 + rnd() * rnd() * 0.6
-    // The front, direction by direction: how easily this way lets ink through, and when it sticks and gives.
-    const nr = round ? 13 + Math.floor(rnd() * 8) : 6 + Math.floor(rnd() * 13)
-    const rough = round ? 0.04 + rnd() * 0.07 : 0.12 + rnd() * 0.34
-    const rays = Array.from({ length: nr }, (_, i) => ({
-      th: (i + 0.5 + (rnd() - 0.5) * 0.7) / nr * TAU, perm: 1 + (rnd() * 2 - 1) * rough,
-      p0: 170 + rnd() * 520, q: 1.3 + rnd() * 0.6, off: rnd(), stall: Array.from({ length: 16 }, () => 0.25 + rnd() * 0.55) }))
-    // Places where the pinned front gives way and a tongue of ink comes through; they go on coming for as long as
-    // the nib is held, which is what makes a long soak its own shape and not the first blot enlarged.
-    const lobes = []
-    for (let i = 0, n = 3 + Math.floor(rnd() * 4); i < n; i++) lobes.push({ th: along(0.6, 0.9), from: 250 + rnd() * rnd() * 7000, reach: (round ? 0.25 : 1) * (0.2 + rnd() * 0.7), wide: 0.1 + rnd() * 0.22, pace: 900 + rnd() * 3000 })
-    for (let i = 0; i < 28; i++) lobes.push({ th: rnd() * TAU, from: 1500 + rnd() * 27000, reach: 0.16 + rnd() * rnd() * 0.9, wide: 0.13 + rnd() * 0.22, pace: 1200 + rnd() * 4500 })
-    const slow = [1, 2, 3, 4, 5, 6].map((k) => ({ k, a: (0.3 + rnd() * 0.5) / Math.sqrt(k) * 0.55, ph: rnd() * TAU, turn: (rnd() - 0.5) * 0.00014 }))
-    const rag = [9, 13, 17, 23, 31].map((k) => ({ k, a: 0.008 + rnd() * 0.02, ph: rnd() * TAU, turn: (rnd() - 0.5) * 0.0003 }))
-    // Feathering: a finger follows a fibre, wandering but drawn back to the grain, and may fork.
-    const path = (th, n, wander, pull) => { const heads = []; let h = th; for (let i = 0; i < n; i++) { h += (rnd() - 0.5) * wander; let d = (h - grain) % Math.PI; if (d > Math.PI / 2) d -= Math.PI; if (d < -Math.PI / 2) d += Math.PI; h -= d * pull; heads.push(h) } return heads }
-    const finger = (o, depth) => {
-      const n = o.n, heads = path(o.th, n, o.wander ?? 0.6, o.pull ?? 0.12), k = 2 + Math.floor(rnd() * 3)
-      const kids = []
-      if (depth < 2) for (let i = 0, c = o.forks ?? (rnd() < o.fork ? 1 + (rnd() < 0.35 ? 1 : 0) : 0); i < c; i++) {
-        const at = Math.max(1, Math.floor(n * (0.2 + rnd() * 0.6)))
-        kids.push({ at, ...finger({ th: heads[at] + (rnd() < 0.5 ? -1 : 1) * (0.4 + rnd() * 0.7), n: 4 + Math.floor(rnd() * 12), fork: 0.3, part: 0.22 + rnd() * 0.45, wr: 0.75, pace: o.pace * (0.4 + rnd() * 0.5), from: o.from + o.pace * (at / n) ** 2 }, depth + 1) })
-      }
-      return { ...o, heads, kids, k, amp: 0.85 / (TAU * k) }
+    const X = Math.round(pt[0] * 2) / 2, Y = Math.round(pt[1] * 2) / 2
+    const grain = grainAt(X, Y) + (rnd() - 0.5) * 0.5, cg = Math.cos(grain), sg = Math.sin(grain)
+    const cross = grain + 0.9 + rnd() * 0.5, cc = Math.cos(cross), sc = Math.sin(cross)
+    // Some paper is thirstier than other paper, some lets ink run along the grain more, some is hairier.
+    const thirst = 0.8 + rnd() * 0.45, oval = 0.015 + rnd() * rnd() * 0.07, hairy = 0.35 + rnd() * 0.65
+    // How hard this bit of paper is to get through: 1 is ordinary, less is open, more is dense.
+    const dense = (x, y) => {
+      const u = x * cg + y * sg, v = y * cg - x * sg, u2 = x * cc + y * sc, v2 = y * cc - x * sc
+      let e = (cloud(x / 2.6 + 11, y / 2.6 + 5) - 0.5) * 0.5 + (cloud(x / 17 + 3, y / 17 + 71) - 0.5) * 0.12 + (cloud(x / 46 + 37, y / 46 + 19) - 0.5) * 0.1
+      e += (cloud(u / 3.4 + 7, v / 1.15 + 3) - 0.5) * 0.8 + (cloud(u2 / 3.2 + 90, v2 / 1.1 + 60) - 0.5) * 0.62
+      // Close to the nib the ink stands on the paper and floods every pore alike; the sheet tells further out.
+      const out = 0.25 + 0.75 * smooth(Math.hypot(x - X, y - Y) / (16 + 3 * w))
+      let k = Math.exp(e * out)
+      // Single fibres that carry ink ahead of the front: thin, a few millimetres long, mostly along the grain.
+      const a = 1 - Math.abs(2 * cloud(u / 13 + 200, v / 2.2 + 200) - 1), b = 1 - Math.abs(2 * cloud(u2 / 10 + 300, v2 / 2.1 + 300) - 1)
+      const run = Math.max(smooth((a - 0.82) / 0.1) * smooth((cloud(u / 5 + 410, v / 5 + 410) - 0.55) / 0.14), 0.85 * smooth((b - 0.84) / 0.1) * smooth((cloud(u2 / 4.5 + 520, v2 / 5 + 520) - 0.6) / 0.14))
+      if (run > 0) k /= 1 + 3 * hairy * run * out
+      return k < 0.16 ? 0.16 : k > DENSE ? DENSE : k
     }
-    const fingers = []
-    const fork = 0.15 + rnd() * 0.55
-    for (let i = 0, n = round ? Math.floor(rnd() * 4) : kind === "hairy" ? 18 + Math.floor(rnd() * 16) : 8 + Math.floor(rnd() * 12); i < n; i++) {
-      const reach = rnd()
-      fingers.push(finger({ th: along(0.7, 0.8), from: 200 + 27000 * Math.pow(rnd(), 2.3), a: 1 + 4 * reach * reach, b: 0.25 + rnd() * 0.8, wr: 0.22 + rnd() * 0.3, pace: (500 + rnd() * 2400) * (0.7 + reach), n: 8 + Math.floor(rnd() * 26), fork }, 0))
+    const step = STEPS.map(([i, j]) => { const th = Math.atan2(j, i); return Math.hypot(i, j) * CELL * 0.5 / (1 + oval * Math.cos(2 * (th - grain))) })
+    let n = 40, o = n >> 1
+    let dist = new Float32Array(n * n).fill(Infinity), hard = new Float32Array(n * n), done = new Uint8Array(n * n)
+    let order = new Int32Array(1024), count = 0, solid = 0, lit = 0
+    // What is waiting to be reached, nearest first.
+    let hk = new Float32Array(1024), hi = new Int32Array(1024), hn = 0
+    const push = (k, i) => {
+      if (hn === hk.length) { const a = new Float32Array(hn * 2), b = new Int32Array(hn * 2); a.set(hk); b.set(hi); hk = a; hi = b }
+      let c = hn++
+      while (c > 0) { const up = (c - 1) >> 1; if (hk[up] <= k) break; hk[c] = hk[up]; hi[c] = hi[up]; c = up }
+      hk[c] = k; hi[c] = i
     }
-    if (kind === "runner") fingers.push(finger({ th: grain + (rnd() < 0.5 ? 0 : Math.PI) + (rnd() - 0.5) * 0.3, from: 250 + rnd() * 900, a: 6 + rnd() * 9, b: 1 + rnd(), wr: 0.5 + rnd() * 0.3, pace: 2600 + rnd() * 2600, n: 40, wander: 0.45, pull: 0.2, forks: 2 + Math.floor(rnd() * 3) }, 0))
-    // The edge is not clean: short whiskers stand all round it and ride out with the front.
-    const hairs = Array.from({ length: round ? 8 + Math.floor(rnd() * 10) : 18 + Math.floor(rnd() * (kind === "hairy" ? 44 : 24)) }, () => {
-      const th = rnd() * TAU
-      let d = (th - grain) % Math.PI; if (d > Math.PI / 2) d -= Math.PI; if (d < -Math.PI / 2) d += Math.PI
-      return { th, head: th - d * (0.3 + rnd() * 0.6), bend: (rnd() - 0.5) * 0.9, a: (round ? 0.5 : 1) * (0.5 + rnd() * rnd() * 2.6), wd: 0.7 + rnd() * 0.5, from: 120 + rnd() * rnd() * 6000 }
-    })
-    // Now and then ink travels under the surface and comes up as a speck a little way off.
-    const specks = Array.from({ length: Math.floor(rnd() * rnd() * 5.5) }, () => ({ th: along(0.6, 0.7), from: 350 + rnd() * 9000, d: 1.25 + rnd() * 0.9, r: 0.28 + rnd() * 0.36, turn: rnd() * TAU, j: Array.from({ length: 6 }, () => 0.6 + rnd() * 0.7) }))
-    const rim = [2, 3, 5].map((k) => ({ k, ph: rnd() * TAU }))
-    // Some paper is thirstier than other paper.
-    return { thirst: 0.78 + rnd() * 0.5, grain, oval, rays, lobes, slow, rag, fingers, hairs, specks, rim, lean: rnd() * TAU }
+    const pop = () => {
+      const top = hi[0], k = hk[--hn], i = hi[hn]
+      let c = 0
+      for (;;) { let d = c * 2 + 1; if (d >= hn) break; if (d + 1 < hn && hk[d + 1] < hk[d]) d++; if (hk[d] >= k) break; hk[c] = hk[d]; hi[c] = hi[d]; c = d }
+      hk[c] = k; hi[c] = i
+      return top
+    }
+    const at = (idx) => hard[idx] || (hard[idx] = dense(X + ((idx % n) - o) * CELL, Y + (((idx / n) | 0) - o) * CELL))
+    let pic = document.createElement("canvas"), pc = pic.getContext("2d"), img = null
+    pic.width = pic.height = n
+    // The sheet looked at is made larger when the ink nears its edge.
+    const widen = () => {
+      const m = n * 2, shift = (m - n) >> 1, to = (idx) => ((((idx / n) | 0) + shift) * m + (idx % n) + shift)
+      const d2 = new Float32Array(m * m).fill(Infinity), h2 = new Float32Array(m * m), f2 = new Uint8Array(m * m)
+      for (let j = 0; j < n; j++) { const from = j * n, onto = (j + shift) * m + shift; d2.set(dist.subarray(from, from + n), onto); h2.set(hard.subarray(from, from + n), onto); f2.set(done.subarray(from, from + n), onto) }
+      for (let i = 0; i < count; i++) order[i] = to(order[i])
+      for (let i = 0; i < hn; i++) hi[i] = to(hi[i])
+      dist = d2; hard = h2; done = f2; n = m; o += shift
+      pic.width = pic.height = n; img = null; solid = 0; lit = -1
+    }
+    // The nib's own dot is there at once; ink sets out from its edge.
+    const r0 = w * least
+    for (let j = -Math.ceil(r0 / CELL) - 2; j <= Math.ceil(r0 / CELL) + 2; j++) for (let i = -Math.ceil(r0 / CELL) - 2; i <= Math.ceil(r0 / CELL) + 2; i++) {
+      const d = Math.hypot(i, j) * CELL - r0
+      if (d <= CELL) { const idx = (j + o) * n + i + o; dist[idx] = d; push(d, idx) }
+    }
+    let far = -1, top = n, low = 0, left = n, right = 0
+    const sim = {
+      // Let the ink go on until it has come `reach` from the nib's dot, by the paper's reckoning.
+      spread(reach) {
+        if (reach < far) return false
+        far = reach
+        while (hn && hk[0] <= reach + EDGE) {
+          const idx = pop()
+          if (done[idx]) continue
+          let i = idx % n, j = (idx / n) | 0
+          if (i < 4 || j < 4 || i >= n - 4 || j >= n - 4) { if (n >= 4096) continue; push(dist[idx], idx); widen(); continue }
+          done[idx] = 1
+          if (count === order.length) { const a = new Int32Array(count * 2); a.set(order); order = a }
+          order[count++] = idx
+          if (i < left) left = i; if (i > right) right = i; if (j < top) top = j; if (j > low) low = j
+          const d = dist[idx], h = at(idx)
+          for (let k = 0; k < 16; k++) {
+            const to = idx + STEPS[k][1] * n + STEPS[k][0]
+            if (done[to]) continue
+            const nd = d + step[k] * (h + at(to))
+            if (nd < dist[to]) { dist[to] = nd; push(nd, to) }
+          }
+        }
+        return true
+      },
+      // Colour what the ink has reached. `ph` is where the blot is in its life.
+      shade(ph, ink) {
+        if (!img) { img = pc.createImageData(n, n); left = top = 0; right = low = n - 1; if (lit < 0) { left = n; top = n; right = 0; low = 0; for (let i = 0; i < count; i++) { const idx = order[i], x = idx % n, y = (idx / n) | 0; if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > low) low = y } } lit = 0 }
+        const px = img.data, L = ink.line, P = ink.pool, span = Math.max(1, far + r0)
+        // While the nib rests only the edge changes from frame to frame; the rest is gone over again as the
+        // blot grows by a little, and all of it while it dries.
+        const all = ph.age > 0 || lit === 0 || far > lit * 1.012
+        if (all) lit = far || 1e-6
+        const d = ph.d
+        let from = 0
+        if (!all) { while (solid < count && dist[order[solid]] < far - EDGE - 3.2) solid++; from = solid }
+        for (let c = from; c < count; c++) {
+          const idx = order[c], back = far - dist[idx], h = hard[idx]
+          const a = back / (h * CELL) + 0.5
+          // How wet: the middle holds the most ink and keeps it longest.
+          const deep = smooth((back + r0) / span * 1.25)
+          const wet = d <= 0 ? 1 : 1 - smooth((d - 0.72 * deep) / 0.28)
+          // The rim the drying leaves, a little wider where the paper held the front.
+          const rim = ph.dry > 0 ? ph.dry * 0.85 * (1 - smooth(back / (0.9 + 0.55 * h + 0.25 * w))) : 0
+          const k = Math.max((0.5 + 0.5 * deep) * wet, rim)
+          const q = idx * 4
+          px[q] = L[0] + (P[0] - L[0]) * k; px[q + 1] = L[1] + (P[1] - L[1]) * k; px[q + 2] = L[2] + (P[2] - L[2]) * k
+          px[q + 3] = a >= 1 ? 255 : a <= 0 ? 0 : a * 255
+        }
+        if (right >= left) pc.putImageData(img, 0, 0, left, top, right - left + 1, low - top + 1)
+      },
+      lay(c, x, y) { c.drawImage(pic, x + X - pt[0] - o * CELL, y + Y - pt[1] - o * CELL, n * CELL, n * CELL) },
+      // How far ink gets in `t` ms: fed by the nib, drawn on by the paper, held back by the way it has come.
+      reach: (t) => 4.6 * thirst * Math.sqrt(w / 1.8) * Math.sqrt(Math.max(0, t) / 1000),
+      // Dried, only the picture is wanted.
+      rest() { dist = hard = done = order = hk = hi = img = null },
+    }
+    return sim
   }
-  // Stick and slip: the time a stretch of the front has really had. It stalls, then gives and catches up, and each
-  // stall is longer than the last.
-  function stuck(r, t) {
-    let a = -r.off * r.p0, P = r.p0, k = 0
-    while (a + P <= t && k < 15) { a += P; P *= r.q; k++ }
-    const p = Math.min(1, (t - a) / P), s = r.stall[k]
-    return Math.max(0, a + P * (p < s ? 0.1 * p / s : 0.1 + 0.9 * (1 - Math.pow(1 - (p - s) / (1 - s), 2.4))))
-  }
-  const turned = (d) => { d = Math.abs(d) % TAU; return d > Math.PI ? TAU - d : d }
-  function closed(path, pts) {
-    const n = pts.length
-    for (let i = 0; i <= n; i++) {
-      const a = pts[i % n], b = pts[(i + 1) % n], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2
-      if (i === 0) path.moveTo(mx, my); else path.quadraticCurveTo(a[0], a[1], mx, my)
-    }
-    path.closePath()
-  }
-  // A finger is a sliver: as wide as `wide` at its root, drawn out to nothing at its tip.
-  function sliver(path, pts, wide) {
-    const n = pts.length
-    if (n < 2) return
-    const back = []
-    for (let i = 0; i < n - 1; i++) {
-      const a = pts[Math.max(0, i - 1)], b = pts[i + 1]
-      const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1
-      const hw = (0.11 + (wide / 2 - 0.11) * Math.pow(1 - i / (n - 1), 0.8)), nx = -dy / l * hw, ny = dx / l * hw
-      if (i === 0) path.moveTo(pts[i][0] + nx, pts[i][1] + ny); else path.lineTo(pts[i][0] + nx, pts[i][1] + ny)
-      back.push([pts[i][0] - nx, pts[i][1] - ny])
-    }
-    path.lineTo(pts[n - 1][0], pts[n - 1][1])
-    for (let i = back.length - 1; i >= 0; i--) path.lineTo(back[i][0], back[i][1])
-    path.closePath()
-  }
-  // The blot as it stands after `held` ms under the nib, `grow` of the way through the creep that follows the lift,
-  // with the wet middle `core` of its full size. Measured from where the nib stands.
-  function geometry(f, pt, w, least, held, grow, core) {
-    if (held >= FLOOD) return { flood: true }
-    const Tc = held + grow * Math.min(2500, held * 0.6), T = Math.min(SOAK, Tc)
-    const Fl = flood(held), ramp = Math.min(1, Tc / 500), lay = 1 - Math.exp(-Tc / 1200), uneven = Math.min(1, held / 5000)
-    const rays = f.rays, nr = rays.length
-    const vals = rays.map((r) => (1 + (r.perm - 1) * (0.3 + 0.7 * ramp)) * wash(least, T + (stuck(r, T) - T) * ramp))
-    const lobes = f.lobes.filter((l) => Tc > l.from).map((l) => ({ th: l.th, w2: l.wide * l.wide, up: l.reach * (1 - Math.exp(-(Tc - l.from) / l.pace)) }))
-    const rad = (th) => {
-      let i = nr - 1
-      for (let k = 0; k < nr; k++) if (rays[k].th > th) { i = k - 1; break }
-      if (i < 0) i = nr - 1
-      const a = rays[i], j = (i + 1) % nr
-      let span = rays[j].th - a.th; if (span <= 0) span += TAU
-      let d = th - a.th; if (d < 0) d += TAU
-      const base = vals[i] + (vals[j] - vals[i]) * smooth(d / span)
-      let bump = 0, rag = 0
-      for (const l of lobes) { const d = turned(th - l.th); bump += l.up * Math.exp(-(d * d) / l.w2) }
-      if (uneven > 0) { for (const s of f.slow) rag += s.a * Math.cos(s.k * th + s.ph + s.turn * held); for (const g of f.rag) rag += g.a * Math.cos(g.k * th + g.ph + g.turn * held) }
-      return w * f.thirst * base * (1 + f.oval * lay * Math.cos(2 * (th - f.grain))) * (1 + bump) + Fl * Math.max(0.3, 1 + uneven * rag + bump)
-    }
-    const drift = w * 0.5 * (1 - Math.exp(-T / 3000)), cx = Math.cos(f.lean) * drift, cy = Math.sin(f.lean) * drift
-    const n = Math.round(Math.max(120, Math.min(640, rad(0) * 5.5))), rs = [], pts = [], inner = []
-    let mean = 0
-    for (let i = 0; i < n; i++) {
-      const th = (i / n) * TAU, smoothR = rad(th % TAU)
-      const r = smoothR + Math.min(1.5 + smoothR * 0.012, smoothR * 0.16) * tooth(pt[0] + cx + Math.cos(th) * smoothR, pt[1] + cy + Math.sin(th) * smoothR, f.grain) * smooth(Tc / 800)
-      rs.push(r); mean += r / n
-      pts.push([cx + Math.cos(th) * r, cy + Math.sin(th) * r])
-      // The rim pigment is left in: nowhere the same width.
-      let v = 0
-      for (const m of f.rim) v += Math.sin(m.k * th + m.ph)
-      const rim = Math.min(0.7 + 0.45 * w, 0.22 * r) * (0.3 + 0.7 * smooth(0.5 + v / 3.4))
-      inner.push([cx + Math.cos(th) * (r - rim), cy + Math.sin(th) * (r - rim)])
-    }
-    const g = { body: new Path2D(), ring: new Path2D(), fine: new Path2D(), reach: 0 }
-    closed(g.body, pts)
-    closed(g.ring, pts); closed(g.ring, inner)
-    if (core > 0 && core * mean > 0.45) {
-      g.core = new Path2D(); g.heart = new Path2D()
-      closed(g.core, rs.map((r, i) => { const th = (i / n) * TAU, q = core * (0.75 * r + 0.25 * mean); return [cx + Math.cos(th) * q, cy + Math.sin(th) * q] }))
-      closed(g.heart, rs.map((r, i) => { const th = (i / n) * TAU, q = core * 0.6 * (0.6 * r + 0.4 * mean); return [cx + Math.cos(th) * q, cy + Math.sin(th) * q] }))
-    }
-    const grow1 = (fg, x, y, len, wide) => {
-      if (Tc <= fg.from) return
-      const g0 = Math.sqrt(Math.min(1, (Tc - fg.from) / fg.pace)), done = (g0 + fg.amp * Math.sin(TAU * fg.k * g0)) * fg.n
-      const seg = len / fg.n, line = [[x, y]]
-      for (let i = 0; i < fg.n && i < done; i++) {
-        const part = Math.min(1, done - i)
-        x += Math.cos(fg.heads[i]) * seg * part; y += Math.sin(fg.heads[i]) * seg * part
-        line.push([x, y])
-      }
-      sliver(g.fine, line, wide)
-      for (const kid of fg.kids) if (line.length - 1 > kid.at) grow1(kid, line[kid.at][0], line[kid.at][1], len * kid.part, Math.max(0.5, wide * kid.wr * (1 - kid.at / fg.n * 0.5)))
-    }
-    for (const fg of f.fingers) {
-      if (Tc <= fg.from) continue
-      const at = w * wash(least, Math.min(SOAK, fg.from)) + flood(Math.min(held, fg.from))
-      grow1(fg, cx + Math.cos(fg.th) * at * 0.5, cy + Math.sin(fg.th) * at * 0.5, w * fg.a + at * fg.b, Math.max(0.9, Math.min(w * fg.wr, at * 0.5)))
-    }
-    for (const h of f.hairs) {
-      if (Tc <= h.from) continue
-      const r = rad(h.th) * 0.86, len = (w + r * 0.05) * h.a * Math.min(1, (Tc - h.from) / 600) * Math.min(1, r / w) * smooth(Tc / 1100)
-      const x = cx + Math.cos(h.th) * r, y = cy + Math.sin(h.th) * r
-      const mx = x + Math.cos(h.head) * len * 0.5, my = y + Math.sin(h.head) * len * 0.5
-      sliver(g.fine, [[x, y], [mx, my], [mx + Math.cos(h.head + h.bend) * len * 0.5, my + Math.sin(h.head + h.bend) * len * 0.5]], Math.max(h.wd, Math.min(1.8, len * 0.4)))
-    }
-    for (const s of f.specks) {
-      if (Tc <= s.from) continue
-      const d = (w * wash(least, Math.min(SOAK, s.from)) + flood(Math.min(held, s.from))) * s.d, r = s.r * Math.sqrt(w) * smooth((Tc - s.from) / 450)
-      const x = cx + Math.cos(s.th) * d, y = cy + Math.sin(s.th) * d
-      closed(g.fine, s.j.map((j, i) => { const th = s.turn + (i / 6) * TAU; return [x + Math.cos(th) * r * j, y + Math.sin(th) * r * j * 0.8] }))
-    }
-    return g
-  }
-  // Where a blot is in its life, `age` ms after the nib left it: how far the after-creep has got, how wet the
-  // fringe and the middle still are, how far the rim has come up.
+  // Where a blot is in its life, `age` ms after the nib left it: how far the after-creep has got, how far the
+  // drying has gone (`d`), how far the rim has come up.
   function phase(held, age) {
-    const dryFor = Math.min(4600, 1300 + 950 * Math.sqrt(held / 1000))
-    if (still || age >= Math.max(dryFor, CREEP)) return { grow: 1, wet: 0, core: 0, deep: 0, dry: 1, settled: true }
+    const dryFor = Math.min(7000, 1300 + 950 * Math.sqrt(held / 1000))
+    if (still || age >= Math.max(dryFor, CREEP)) return { grow: 1, d: 1, dry: 1, age: 1, settled: true }
     const a = Math.max(0, age), d = a / dryFor
-    return { grow: 1 - Math.pow(1 - Math.min(1, a / CREEP), 3), wet: 1 - smooth(d / 0.55), core: 0.8 * (1 - smooth(d)), deep: 1 - smooth((d - 0.7) / 0.3), dry: smooth((d - 0.15) / 0.85), settled: false }
+    return { grow: 1 - Math.pow(1 - Math.min(1, a / CREEP), 3), d, dry: smooth((d - 0.15) / 0.85), age: a, settled: false }
   }
   const mix = (a, b, k) => `rgb(${Math.round(a[0] + (b[0] - a[0]) * k)},${Math.round(a[1] + (b[1] - a[1]) * k)},${Math.round(a[2] + (b[2] - a[2]) * k)})`
-  // `keep` is whatever remembers this blot: the mark for its first point, a pool for a later rest. A blot that has
-  // settled keeps its outline, so it is worked out once.
+  // `keep` is whatever remembers this blot: the mark for its first point, a pool for a later rest. While it is wet
+  // the ink is still on its way through the paper (`keep.sim`); once it has dried only its picture is kept.
   function blot(c, keep, pt, w, x, y, held, age, least, ink) {
-    const f = keep.f ||= fibres(pt)
-    const ph = phase(held, age)
-    let g
-    if (ph.settled) {
-      if (!keep.g || keep.gh !== held || keep.gw !== w) { keep.g = geometry(f, pt, w, least, held, 1, 0); keep.gh = held; keep.gw = w }
-      g = keep.g
-    } else g = geometry(f, pt, w, least, held, ph.grow, ph.core)
-    if (g.flood) { c.fillStyle = mix(ink.line, ink.pool, ph.wet); c.fillRect(0, 0, innerWidth, innerHeight); return !ph.settled }
-    // Wet ink is the darker ink. The fringe dries first, the middle last and from the outside in; the rim comes
-    // up as it dries and stays.
-    const fringe = mix(ink.line, ink.pool, 0.55 * ph.wet)
-    c.translate(x, y)
-    c.fillStyle = fringe; c.fill(g.body)
-    if (ph.dry > 0.02) { c.fillStyle = mix(ink.line, ink.pool, 0.55 * ph.wet + (1 - 0.55 * ph.wet) * 0.85 * ph.dry); c.fill(g.ring, "evenodd") }
-    c.fillStyle = fringe; c.fill(g.fine)
-    if (g.core) {
-      c.fillStyle = mix(ink.line, ink.pool, 0.55 * ph.wet + (0.8 - 0.55 * ph.wet) * ph.deep); c.fill(g.core)
-      c.fillStyle = mix(ink.line, ink.pool, 0.55 * ph.wet + (1 - 0.55 * ph.wet) * ph.deep); c.fill(g.heart)
-    }
-    c.translate(-x, -y)
+    const ph = phase(held, age), tint = ink.line.join()
+    if (ph.settled && keep.dry && keep.gh === held && keep.gw === w && keep.gc === tint) { keep.dry.lay(c, x, y); return false }
+    // After the nib lifts, the ink still standing in the paper goes on a little way and stops.
+    const t = held + ph.grow * Math.min(2500, held * 0.6)
+    let sim = keep.sim
+    if (!sim || keep.sw !== w || !sim.spread(sim.reach(t))) { sim = keep.sim = soak(pt, w, least); keep.sw = w; sim.spread(sim.reach(t)) }
+    sim.shade(ph, ink)
+    sim.lay(c, x, y)
+    if (ph.settled) { sim.rest(); keep.dry = sim; keep.sim = null; keep.gh = held; keep.gw = w; keep.gc = tint }
     return !ph.settled
   }
   const firstRest = (m, now) => {
