@@ -38,6 +38,8 @@ coffees.forEach((c, i) => {
   town.coffees.push(i)
 })
 const townOf = (i) => TOWNS.findIndex((t) => t.coffees.includes(i))
+// What the beans say, where nothing was written.
+const VERDICT = ["", "Bad. Never again.", "Not for me.", "Fine. Nothing to write home about.", "Good. I would buy it again.", "Would buy it again tomorrow."]
 // Each stamp was stuck down by hand: none quite straight, none quite in line. The same every visit.
 const lean = (i) => { const s = Math.sin((i + 1) * 12.9898) * 43758.5453; return s - Math.floor(s) }
 
@@ -108,7 +110,6 @@ export default function CoffeeMap() {
 
     // What the facing page says: one coffee in full.
     const note = () => document.querySelector("[data-coffee-note]")
-    const VERDICT = ["", "Bad. Never again.", "Not for me.", "Fine. Nothing to write home about.", "Good. I would buy it again.", "Would buy it again tomorrow."]
     let kept = { coffee: 0 }, shown
     function show(what) {
       what ||= kept
@@ -126,7 +127,7 @@ export default function CoffeeMap() {
       // A town shows the coffee bought there in full (the first, where there were several: the arrows go on from it).
       {
         const i = what.coffee ?? TOWNS[what.town].coffees[0], c = coffees[i]
-        $(".name").textContent = c.name
+        $(".name").textContent = c.name; $(".name").style.setProperty("--chars", c.name.length)
         $(".by").textContent = c.roaster || ""
         $(".by").parentElement.hidden = !c.roaster
         $(".sub").textContent = `${i + 1} of ${coffees.length}`
@@ -284,7 +285,9 @@ export default function CoffeeMap() {
   )
 }
 
-// The facing page: the coffee that was picked, in full. CoffeeMap fills it in.
+// The facing page: the coffee that was picked, in full. CoffeeMap fills it in. data-most: the longest thing that will ever
+// be written in a place, so that a phone can find out how large to write (book/padfit.js).
+const most = (of) => coffees.reduce((long, c) => { const s = of(c) || ""; return s.length > long.length ? s : long }, "")
 export function CoffeeNote() {
   return (
     <div className="coffee-note" data-coffee-note="" data-still="" aria-live="polite">
@@ -303,16 +306,16 @@ export function CoffeeNote() {
           </span>
         </div>
         <div className="facts">
-          <p><span className="k ef">Roastery</span><span className="by"></span></p>
-          <p><span className="k ef">Origin</span><span className="from"></span></p>
+          <p><span className="k ef">Roastery</span><span className="by" data-most={most((c) => c.roaster)}></span></p>
+          <p><span className="k ef">Origin</span><span className="from" data-most={most((c) => c.origin)}></span></p>
           <p><span className="k ef">Roast</span><span className="roast"><i data-roast="light">light</i><i data-roast="medium">medium</i><i data-roast="dark">dark</i></span></p>
-          <p><span className="k ef">Made as</span><span className="brew"></span></p>
-          <p><span className="k ef">Bought at</span><span className="at"><MapPin weight="fill" size={17} aria-hidden="true" /><span className="bought ringed"></span></span></p>
+          <p><span className="k ef">Made as</span><span className="brew" data-most={most((c) => c.brew)}></span></p>
+          <p><span className="k ef">Bought at</span><span className="at"><MapPin weight="fill" size={17} aria-hidden="true" /><span className="bought ringed" data-most={most((c) => c.place)}></span></span></p>
           {/* The review: the beans, and one line under them. Nothing else is said about it. */}
           <p className="review">
             <span className="k ef">Review</span>
             <span className="score" role="img">{[0, 1, 2, 3, 4].map((k) => <CoffeeBean key={k} weight="fill" size={19} aria-hidden="true" />)}</span>
-            <span className="verdict"></span>
+            <span className="verdict" data-most={most((c) => c.note || VERDICT[c.rating])}></span>
           </p>
         </div>
       </div>

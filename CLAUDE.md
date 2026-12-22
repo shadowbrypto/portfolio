@@ -33,10 +33,13 @@ A new content field is added in three places together: the page that shows it, t
 - `src/pages/Book.jsx`: the book's leaves and the addresses (`/`, `/about`, `/work`, `/photos`, `/coffee`)
 - `src/pages/Photos.jsx`, `src/pages/CoffeeMap.jsx`: the parts of the Photos and Coffee spreads that respond to a click. They change their own DOM and tell the engine with a `pagechange` event.
 - `src/book/world.js`: the world map's outline, generated (the script is in the archive, `map/make-world.py`)
-- `src/book/engine.js`: the book as an object (turning, piles). It works on the DOM that `Book.jsx` renders once; React must not re-render the leaves.
-- `src/book/leaf.js`: one leaf as a sheet with weight (bends, falls, lands); the engine moves it, the turner draws it
-- `src/book/turner.js`: the turning page as a WebGL sheet
-- `src/pages/Pad.jsx`, `src/book/pad.css`: the book on a phone (below 700 px), bound across the middle. `src/book/sheet.js` is its turning page as a WebGL sheet and `src/book/shot.js` photographs a page for it.
+- `src/book/engine.js`: the book on the desk as an object (piles, the hand). It works on the DOM that `Book.jsx` renders once; React must not re-render the leaves.
+- Shared by the book on the desk and the book on a phone:
+  - `src/book/leaf.js`: one leaf as a sheet with weight (bends, falls, lands)
+  - `src/book/flight.js`: the leaves in the air (taken, sent, held, let go, landed)
+  - `src/book/stage.js`: draws them (WebGL), with `src/book/shot.js`, which photographs a page
+- `src/book/turner.js`: how the desk book lies on that stage, and how its pages are photographed
+- `src/pages/Pad.jsx`, `src/book/pad.js`, `pad.css`: the book on a phone (below 700 px), bound across the middle: its pages, its engine, its styles. `src/book/padfit.js` finds how large each page can be written and `src/book/sheet.js` is how the book lies on the stage.
 - `src/book/nib.js`: the nib pointer, the ink and the pen-test slip
 - `src/book/paper.css`, `book.css`, `paper.js`: paper, inks, the book's styles. The styles are put on the page only while a paper page is shown (`layPaper`).
 - `tools/handwriting/`: the owner's handwriting as it was traced, and `make-nibs.py`, which makes the fonts in `public/paper/` from it (the command is at its top). Never edit those fonts by hand.

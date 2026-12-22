@@ -1,9 +1,9 @@
-// The book as an object: which leaves lie on which side, how a leaf is taken, carried, let go and comes down.
+// The book on the desk as an object: which leaves lie on which side, what lies there while it is still, and the hand
+// that takes a page. How a page moves through the air is worked out in flight.js, and drawn by turner.js.
 // It works on the markup that Book.jsx renders, and tells the page which spread is open.
-// What a leaf does in the air is not drawn up beforehand: it is a sheet with weight (leaf.js), and there is a hand on
-// it (the pointer's own, or one that carries it over) or there is not.
 import { still } from "./paper"
-import { STEP, carry, createLeaf, height } from "./leaf"
+import { height } from "./leaf"
+import { createFlight } from "./flight"
 
 export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   let alive = true
@@ -21,7 +21,6 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   const fit = book.parentElement
   const narrow = () => innerWidth < 900
   const card = (i) => leaves[i].classList.contains("cover")
-  let turned = start                   // how many leaves lie on the left, or are on their way there
   let side = "right"               // on a narrow window one page shows at a time
   const clamp = (x) => Math.min(1, Math.max(0, x))
   const ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t) }
@@ -36,21 +35,6 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   leaves.forEach((_, i) => lay(i, i < start))
 
   // ---- The leaves in the air ----
-  // Each is { i, el: its markup, body: its shape and weight, sheet: what draws it, left: the pile its markup lies in,
-  // way: the pile it is bound for (1 the left, -1 the right), mode }. mode: "lift" (its corner is up, it lies otherwise), "held" (in the pointer's hand),
-  // "sent" (carried over), "free" (let go, falling), "lain" (down, its sheet giving the page back).
-  const turns = []
-  const find = (i) => turns.find((T) => T.i === i)
-  // Up: not to be counted among the leaves of a pile. A leaf with only its corner up still is.
-  const up = (T) => T && T.shown && T.mode !== "lain" && T.mode !== "lift"
-  // The uppermost leaf of each pile, whatever is in the air above it (bare: whatever has a sheet of its own, even one
-  // that lies or has only its corner up).
-  const tops = (bare) => {
-    let left = -1, right = N
-    for (let i = 0; i < N; i++) { const T = find(i); if (up(T) || (bare && T?.sheet && T.shown)) continue; if (T ? T.left : i < turned) left = Math.max(left, i); else right = Math.min(right, i) }
-    return { left, right }
-  }
-
   // The real sheet, where the browser can make one. Without it a page turns as a chain of strips, and no corner lifts.
   let GL = null
   const plainly = (err) => { console.warn("The book turns its pages the plain way:", err); lose() }
@@ -59,56 +43,33 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   function lose() {
     const gone = GL
     GL = null
-    for (const T of [...turns]) { T.sheet?.dispose(); T.sheet = null; if (T.mode === "lift") T.way = T.left ? 1 : -1; finish(T) }
-    tidy()
+    flight.settle()
     try { gone?.dispose() } catch { /* it is already gone */ }
   }
-
-  // Take a leaf off its pile, or take over one that is already in the air.
-  function take(i) {
-    let T = find(i)
-    if (T) {
-      // Landed a moment ago: it is taken again as it lies.
-      if (T.mode === "lain") { T.el.style.visibility = "hidden"; T.fade = 1 }
-      return T
-    }
-    const over = i < turned
-    T = { i, el: leaves[i], body: createLeaf({ card: card(i), over }), left: over, way: over ? 1 : -1, mode: "lift", curlTo: 0, fan: 0.3, fanTo: 0.3, at: 0, sheet: null, shown: false, fade: 0 }
-    turns.push(T)
-    turns.sort((a, b) => a.i - b.i)
-    if (GL) {
-      const got = GL.sheet(T.el)
-      if (got.then) got.then((sheet) => { if (turns.includes(T) && GL) { T.sheet = sheet; wake() } else sheet.dispose() }, plainly)
-      else T.sheet = got
-    }
-    return T
-  }
-  const wake = () => { if (alive) raf ||= requestAnimationFrame(frame) }
-
-  // Send a leaf over (1) or back (-1), from wherever it is and however it is moving.
-  function send(T, way, { at = performance.now(), quick = false } = {}) {
-    if (!T.shown && T.mode === "sent" && way !== T.way) { drop(T); return }   // it had not set off yet
-    Object.assign(T, { way, mode: "sent", at, quick, drive: null, curlTo: 0, fanTo: (card(T.i) ? 0.1 : 0.3) * (0.85 + Math.random() * 0.3) })
-    wake()
-  }
-  function drop(T) {
-    turns.splice(turns.indexOf(T), 1)
-    T.root?.remove(); T.sheet?.dispose()
-    T.el.classList.remove("peeking"); T.el.style.visibility = ""
-  }
-  // Down: the leaf itself is shown again under its sheet, which goes out over it: the browser can take a frame or two
-  // to paint the leaf, and nothing about a page may change in one frame.
-  const HOLD = 190, SURE = 50, FADE = 60
-  function finish(T) {
-    const left = T.way > 0
-    T.body.lie(left); T.body.side = left ? -1 : 1; T.left = left
-    lay(T.i, left)
-    T.el.style.visibility = ""; T.el.classList.remove("peeking")
-    if (T.mode !== "lift") { T.el.classList.add("landed"); setTimeout(() => T.el.classList.remove("landed"), 700) }
-    T.root?.remove(); T.root = null
-    if (!T.sheet) { turns.splice(turns.indexOf(T), 1); return }
-    T.mode = "lain"; T.down = performance.now()
-  }
+  const flight = createFlight(N, {
+    card, start,
+    sheet: (i) => GL ? GL.sheet(leaves[i]) : null,
+    plain(T) { Object.assign(T, chain(leaves[T.i])); book.append(T.root) },
+    // A page of which only the corner is lifted stays where it is, unseen: it is still what is under the pointer.
+    away(T) {
+      const el = leaves[T.i]
+      if (T.mode === "lift") { el.classList.add("peeking"); return false }
+      if (el.style.visibility === "hidden") return false
+      el.style.visibility = "hidden"; el.classList.remove("peeking")
+      return true
+    },
+    lay(T) {
+      const el = leaves[T.i]
+      lay(T.i, T.left)
+      el.style.visibility = ""; el.classList.remove("peeking")
+      if (T.mode !== "lift") { el.classList.add("landed"); setTimeout(() => el.classList.remove("landed"), 700) }
+      T.root?.remove(); T.root = null
+    },
+    gone(T) { T.root?.remove(); leaves[T.i].classList.remove("peeking"); leaves[T.i].style.visibility = "" },
+    follow, draw, tidy, tell, fail: plainly,
+    rest() { settled = true; ready() },
+  })
+  const { turns, find, up, tops, over, part, take, send, drop, wake, frame } = flight
 
   // Leaves are bound together: one that is turned pulls the page on either side of it up at the spine as it stands
   // up, most when it stands straight, and lets it lie as it comes down. The page says so by more shade at the gutter:
@@ -117,94 +78,6 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   const said = {}
   const say = (key, el, name, value) => { if (said[key] !== value) { said[key] = value; el.style[name] = value } }
 
-  // Two leaves in the air cannot pass through one another: the one further back presses on the one before it.
-  const round = (L, j) => Math.atan2(Math.max(0, L.z[j]), L.x[j])   // how far round the spine a piece of a leaf has got
-  function crowd(list) {
-    for (const T of list) { if (T.push) { T.push.n.fill(0); T.push.k.fill(0) } T.body.push = null }
-    for (let n = 1; n < list.length; n++) {
-      const a = list[n - 1], b = list[n]          // a lies further left than b, always
-      const many = a.body.x.length
-      for (const T of [a, b]) T.push ||= { n: new Float64Array(many), k: new Float64Array(many) }
-      for (let j = 3; j < many; j++) {
-        const far = Math.hypot(b.body.x[j], b.body.z[j])
-        // They keep a little apart in the air, and none at all once they lie on one another.
-        const gap = (round(a.body, j) - round(b.body, j)) * far - 0.012 * clamp(Math.min(a.body.z[j], b.body.z[j]) / 0.08)
-        if (gap >= 0) continue
-        const force = -gap * 2400
-        a.push.n[j] += force; a.push.k[j] = 2400; b.push.n[j] -= force; b.push.k[j] = 2400
-        a.body.push = a.push; b.body.push = b.push
-      }
-    }
-  }
-
-  let raf = 0, last = 0, owed = 0
-  function frame(now) {
-    raf = 0
-    if (!alive) return
-    // Time is counted in small even steps, so a page moves the same on any screen; a long pause is not caught up.
-    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60
-    last = now; owed += dt
-    let changed = false
-    const going = []
-    for (const T of [...turns]) {
-      if (T.mode === "lain") {
-        // Pages lie in the order of the book. One that is down while a leaf that belongs under it is still in the air
-        // waits as the sheet it is: were its page put back now, the other's sheet would be drawn over it.
-        if (turns.some((o) => up(o) && (T.way > 0 ? o.i < T.i : o.i > T.i))) { T.down = now; continue }
-        const gone = now - T.down
-        if (gone >= HOLD) { turns.splice(turns.indexOf(T), 1); T.sheet.dispose(); changed = true } else T.sheet.fade = 1 - clamp((gone - SURE) / (HOLD - SURE))
-        continue
-      }
-      if (now + 8 < T.at || (GL && !T.sheet)) continue
-      if (!T.shown) {
-        T.shown = true; changed = true; T.born = now
-        if (!T.sheet) { Object.assign(T, chain(T.el)); book.append(T.root) }
-        else T.sheet.leaf = T.body
-      }
-      // The sheet comes in over the page it stands for, which is put away only once the sheet is all there. A page of
-      // which only the corner is lifted stays where it is, unseen: it is still what is under the pointer.
-      if (T.fade < 1) T.fade = T.sheet ? clamp((now - T.born) / FADE) : 1
-      if (T.fade === 1) {
-        if (T.mode === "lift") T.el.classList.add("peeking")
-        else if (T.el.style.visibility !== "hidden") { T.el.style.visibility = "hidden"; T.el.classList.remove("peeking"); changed = true }
-      }
-      if (T.sheet) T.sheet.fade = T.fade
-      if (T.mode === "sent" && !T.drive) T.drive = carry(T.body, T.way, { speed: T.quick ? 1.4 : 1 })
-      if (T.mode === "held") follow(T, dt)
-      // Card does not roll: lifted, it comes up whole, a hand's width.
-      if (T.mode === "lift" && T.curlTo && T.body.card) T.body.hand = { x: (T.left ? -1 : 1) * 0.975, z: 0.22, vx: 0, vz: 0, grip: 180 }
-      going.push(T)
-    }
-    for (; owed >= STEP; owed -= STEP) {
-      if (going.length > 1) crowd(going.filter((T) => T.mode !== "lift")); else if (going[0]) going[0].body.push = null
-      for (const T of going) {
-        const L = T.body
-        L.curl += (T.curlTo - L.curl) * (1 - Math.exp(-STEP / (T.curlTo ? 0.085 : 0.11)))
-        T.fan += (T.fanTo - T.fan) * (1 - Math.exp(-STEP / 0.12))
-        if (T.drive && T.drive(STEP)) { T.drive = null; T.mode = "free"; T.free = now; T.fanTo *= 0.75 }
-        L.step()
-      }
-    }
-    for (const T of going) {
-      const L = T.body
-      if (T.mode === "lift" && !T.curlTo && L.curl < 0.03 && L.top < 0.012) { T.way = T.left ? 1 : -1; finish(T); changed = true }
-      if (T.mode !== "free") continue
-      // Down when it lies flat and is still, on the side it was sent to. Pushed back by another leaf, it is sent again.
-      const home = T.way > 0 ? L.tx < -0.9 : L.tx > 0.9
-      if ((home && L.top < 0.012 && L.pace < 0.9) || now - T.free > 2200) { finish(T); changed = true }
-      else if (T.way * L.tx > 0.25 && T.way * L.vx > 0.4) send(T, T.way)
-    }
-    draw(now)
-    if (changed) tidy()
-    // A corner held up, and a page held still, are drawn once and wait.
-    const quiet = turns.every((T) => T.shown && T.fade === 1 && (T.mode === "lift" || T.mode === "held") && T.body.pace < 0.02 && Math.abs(T.curlTo - T.body.curl) < 0.004 && Math.abs(T.fanTo - T.fan) < 0.004 && !T.moving)
-    if (turns.length && !quiet) wake()
-    else { last = 0; owed = 0; if (!turns.length) { settled = true; ready() } }
-  }
-
-  // How far a leaf is over: 0 lying on the right, 1 lying on the left. A leaf that lands gives a hair below the paper it
-  // lands on: that is still lying there, not gone all the way round to the other side.
-  const over = (T) => clamp(Math.atan2(Math.max(0, T.body.tz), T.body.tx) / Math.PI)
   function draw() {
     const pulls = { left: 0, right: 0 }, fell = { left: 0, right: 0 }, top = tops()
     for (const T of turns) {
@@ -237,7 +110,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     // the one it throws from the air (turner.js), and the one gives way to the other at the same height.
     const lies = (i, on) => {
       const T = find(i)
-      if (!T?.shown || T.mode === "lain") return (T ? T.left : i < turned) === on ? 1 : 0
+      if (!T?.shown || T.mode === "lain") return (T ? T.left : i < flight.turned) === on ? 1 : 0
       return (over(T) > 0.5) === on ? 1 - ease(T.body.top / 0.08) : 0
     }
     const left = (top.left > 0 ? 1 : lies(0, true)).toFixed(2), right = (top.right < N - 1 ? 1 : lies(N - 1, false)).toFixed(2)
@@ -252,10 +125,9 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   // cover has gone. On a narrow window it moves to the page that is read, by itself (book.css).
   let shift = 0
   function slide() {
-    if (narrow()) shift = turned === N || (side === "left" && turned > 0) ? 240 : -240
+    if (narrow()) shift = flight.turned === N || (side === "left" && flight.turned > 0) ? 240 : -240
     else {
-      const part = (i) => { const T = find(i); return up(T) ? ease(over(T)) : (T ? T.left : i < turned) ? 1 : 0 }
-      shift = -240 * (1 - part(0)) + 240 * part(N - 1)
+      shift = -240 * (1 - ease(part(0))) + 240 * ease(part(N - 1))
     }
     if (said.shift === shift) return
     said.shift = shift
@@ -282,7 +154,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     if (turns.some((T) => T.mode !== "lift")) { settled = false; book.classList.add("turning") }
     draw()
   }
-  function tell() {
+  function tell(turned) {
     marks.forEach((m, k) => m.setAttribute("aria-current", turned === k + 1))
     onTurn(turned)
   }
@@ -291,7 +163,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   let warming = 0
   function ready(ms = 250) {
     clearTimeout(warming)
-    const near = leaves.map((leaf, i) => [Math.abs(i - turned + 0.4), leaf]).sort((a, b) => a[0] - b[0]).map(([, leaf]) => leaf)
+    const near = leaves.map((leaf, i) => [Math.abs(i - flight.turned + 0.4), leaf]).sort((a, b) => a[0] - b[0]).map(([, leaf]) => leaf)
     warming = setTimeout(() => GL?.warm(near, () => turns.length > 0), ms)
   }
   // A page that changes (a stamp picked, another photograph laid down) is photographed again.
@@ -308,37 +180,23 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   book.addEventListener("pagechange", changed)
 
   // ---- Turning ----
-  // Open the book with "target" leaves on the left. Whatever is in the air is taken along: a leaf already on its way
-  // there goes on, one going the other way is called back, and the rest set off one after another.
+  // Open the book with "target" leaves on the left.
   function go(target) {
-    target = Math.max(0, Math.min(N, target))
-    if (still) { turned = target; leaves.forEach((_, i) => lay(i, i < turned)); tidy(); tell(); return }
-    const now = performance.now(), was = turned
-    const bound = (i) => { const T = find(i); return T && T.mode !== "lift" && T.mode !== "held" ? T.way > 0 : i < was }
-    const on = [], back = []
-    for (let i = 0; i < N; i++) { const held = find(i)?.mode === "held"; if (i < target && (!bound(i) || held)) on.push(i); if (i >= target && (bound(i) || held)) back.unshift(i) }
-    // A corner that was only lifted, of a leaf that is not going anywhere, lies down.
-    lower()
-    for (const [list, way] of [[on, 1], [back, -1]]) {
-      // Each sets off a moment after the one before it, also after one sent a moment ago by an earlier press.
-      let at = now
-      for (const T of turns) if (T.mode === "sent" && T.way === way && !list.includes(T.i)) at = Math.max(at, T.at + (card(T.i) ? 420 : 130))
-      const quick = list.length > 1 || turns.some((T) => up(T) && T.way === way && !list.includes(T.i))
-      for (const i of list) { const T = take(i); send(T, way, { at: T.mode === "held" ? now : at, quick }); at += card(i) ? 420 : 150 }
-    }
-    turned = target
-    tidy()
-    if (turned !== was) tell()
+    flight.go(target, still)
+    if (!still) return
+    leaves.forEach((_, i) => lay(i, i < flight.turned)); tidy()
   }
 
   // On a narrow window the reading goes page by page: right page, turn, left page, right page.
   function flip(to) { side = to; tidy(); return true }
   function next() {
+    const { turned } = flight
     if (narrow() && side === "left" && turned > 0 && turned < N) return flip("right")
     side = turned === 0 ? "right" : "left"
     go(turned + 1)
   }
   function prev() {
+    const { turned } = flight
     if (narrow() && side === "right" && turned > 1 && turned < N) return flip("left")
     side = "right"
     go(turned - 1)
@@ -369,7 +227,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   // scrapbook, of the map and the stamps) is kept still too, so that a print just missed turns nothing, but not right in
   // the corner.
   const used = (e, face) => e.target.closest("a, button, [tabindex], .worldbox, .mark") || (face && nook(e, face, 0.2) ? null : e.target.closest("[data-still]"))
-  const corner = (e, face) => !turned || turned === N || nook(e, face)
+  const corner = (e, face) => !flight.turned || flight.turned === N || nook(e, face)
   // Where the pointer is, in pages: across from the middle of the window and down from the head of the book.
   const scale = () => parseFloat(fit.style.getPropertyValue("--s")) || 1
   const spot = (e) => { const s = scale(); return { x: (e.clientX - fit.offsetLeft - 480) / (PAGE * s), y: (e.clientY - fit.offsetTop - 300) / (PAGE * s) + 0.625 } }
@@ -377,7 +235,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   let hand = null, swallow = 0
   // Take the leaf the pointer means: the one ahead (1) or the one behind (-1).
   function grab(e, way) {
-    const i = way > 0 ? turned : turned - 1
+    const i = way > 0 ? flight.turned : flight.turned - 1
     if (still || i < 0 || i >= N) return false
     const T = take(i), at = spot(e), tip = T.body.tx + shift / PAGE, from = way > 0 ? 1 : -1
     // At the corner the paper is where the pointer is. Taken further in, it goes faster than the pointer, so that a
@@ -435,7 +293,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     if (!h.T) {
       if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2) return
       // On a narrow window a stroke may only go over to the other page of the spread: that is done as it ends.
-      if (narrow() && turned > 0 && turned < N && (side === "right") !== (dx < 0)) { h.across = true; return }
+      if (narrow() && flight.turned > 0 && flight.turned < N && (side === "right") !== (dx < 0)) { h.across = true; return }
       if (!grab(e, dx < 0 ? 1 : -1)) hand = null
       return
     }
@@ -465,10 +323,10 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     const back = h.way * v
     const goes = !off && (tapped || back < -1.2 || (back < 1.2 && h.way * (x + v * 0.18) < 0.25))
     T.body.hand = null
-    side = goes ? (h.way > 0 && turned > 0 ? "left" : "right") : side
+    side = goes ? (h.way > 0 && flight.turned > 0 ? "left" : "right") : side
     if (goes) return go(h.way > 0 ? T.i + 1 : T.i)
     // Back where it came from. Barely lifted, it just lies down.
-    if (T.body.top < 0.2 && T.shown) { Object.assign(T, { mode: "free", free: performance.now(), way: -h.way, curlTo: 0 }); wake() }
+    if (T.body.top < 0.2 && T.shown) flight.fall(T, -h.way)
     else if (!T.shown) drop(T); else send(T, -h.way)
     tidy()
   }
@@ -507,14 +365,14 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   let cornered = null, rise = 0, sink = 0, wanted = null
   const lower = () => {
     clearTimeout(rise); wanted = null
-    for (const T of turns) if (T.mode === "lift" && T.curlTo) { T.curlTo = 0; T.body.hand = null; wake() }
+    flight.lower()
   }
   const hover = (e) => {
     if (hand) return
     const face = e.pointerType === "mouse" && !e.buttons ? e.target.closest?.(".leaf .face") : null
     const at = face && !face.inert && !used(e, face) && !book.classList.contains("drop") && nook(e, face) ? face : null
     if (at !== cornered) { cornered?.classList.remove("at-corner"); at?.classList.add("at-corner"); cornered = at }
-    const i = !at ? null : at.classList.contains("verso") ? turned - 1 : turned
+    const i = !at ? null : at.classList.contains("verso") ? flight.turned - 1 : flight.turned
     if (i == null || !GL || still || leaves[i] !== at.closest(".leaf")) { clearTimeout(rise); wanted = null; if (!sink) sink = setTimeout(() => { sink = 0; lower() }, 90); return }
     clearTimeout(sink); sink = 0
     const T = find(i)
@@ -597,23 +455,21 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   ]
   for (const [on, what, fn, how] of heard) on.addEventListener(what, fn, how)
   size()
-  tell()
+  tell(start)
 
   return {
     next, prev, open: openAt, keep, step,
-    turned: () => turned,
+    turned: () => flight.turned,
     count: N,
     // For tests: the leaves in the air, and a way to draw a chosen moment.
     turns, frame, draw, get gl() { return GL },
     destroy() {
       alive = false
-      cancelAnimationFrame(raf)
       for (const [on, what, fn] of heard) on.removeEventListener(what, fn)
       book.removeEventListener("pagechange", changed); changing.disconnect()
       cornered?.classList.remove("at-corner"); letGo()
       for (const t of [rise, sink, lull, warming]) clearTimeout(t)
-      for (const T of turns) { T.root?.remove(); T.sheet?.dispose() }
-      turns.length = 0
+      flight.stop()
       const gone = GL
       GL = null; gone?.dispose()
       for (const leaf of leaves) { leaf.style.transform = ""; leaf.style.visibility = ""; leaf.classList.remove("peeking", "landed", "over") }

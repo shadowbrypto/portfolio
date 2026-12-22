@@ -15,6 +15,8 @@ const FIRST = Math.max(0, photos.findIndex((p) => p.featured))
 // The large print fits a place on the page 380 wide and 272 high, whatever its shape.
 const fit = (p) => { const k = Math.min(380 / p.width, 272 / p.height); return [Math.round(p.width * k), Math.round(p.height * k)] }
 const where = (p) => [p.place, p.year].filter(Boolean).join(" · ")
+// The longest thing that will ever be written in a place, so that a phone can find out how large to write (book/padfit.js).
+const most = (of) => photos.reduce((long, p) => { const s = of(p) || ""; return s.length > long.length ? s : long }, "")
 
 // The left page: one print taped in, large, and under it its title, where and when, a line about it and what it
 // was taken with. PhotoSheet changes it.
@@ -25,15 +27,15 @@ export function PhotoPrint() {
   return (
     <div className="album" data-still="" data-photo-album="">
       <div className="place">
-        <button type="button" className="bigprint" aria-label="See it large" style={{ width: w, height: h, rotate: `${lean(FIRST, 2.4)}deg` }}>
+        <button type="button" className="bigprint" aria-label="See it large" style={{ width: w, height: h, "--room": (272 / h).toFixed(3), rotate: `${lean(FIRST, 2.4)}deg` }}>
           <span className="pcard" style={{ clipPath: cut(FIRST) }}><img src={photoUrl(p.src)} alt={p.title} draggable="false" /></span>
           <span className="tape tl" aria-hidden="true"></span><span className="tape tr" aria-hidden="true"></span>
-          <span className="slip">{where(p)}</span>
+          <span className="slip" data-most={most(where)}>{where(p)}</span>
         </button>
       </div>
-      <p className="title" aria-live="polite">{p.title}</p>
-      <p className="about ef">{p.note || ""}</p>
-      <p className="with ef">{p.camera || ""}</p>
+      <p className="title" aria-live="polite" data-most={most((p) => p.title)}>{p.title}</p>
+      <p className="about ef" data-most={most((p) => p.note)}>{p.note || ""}</p>
+      <p className="with ef" data-most={most((p) => p.camera)}>{p.camera || ""}</p>
       <p className="pager">
         <button type="button" className="prev" aria-label="The photograph before"><ArrowLeft weight="fill" size={16} aria-hidden="true" /></button>
         <span className="count ef">{FIRST + 1} of {photos.length}</span>
@@ -66,7 +68,7 @@ export function PhotoSheet() {
       title.textContent = p.title; place.textContent = where(p); about.textContent = p.note || ""; gear.textContent = p.camera || ""; count.textContent = `${i + 1} of ${photos.length}`
       if (first) return
       // The print is laid down afresh: it comes up pale and warm, as a print does in the tray, then clears.
-      big.style.width = `${w}px`; big.style.height = `${h}px`; big.style.rotate = `${lean(i, 2.4)}deg`
+      big.style.width = `${w}px`; big.style.height = `${h}px`; big.style.setProperty("--room", (272 / h).toFixed(3)); big.style.rotate = `${lean(i, 2.4)}deg`
       card.style.clipPath = cut(i)
       img.src = photoUrl(p.src); img.alt = p.title
       big.classList.remove("fresh"); void big.offsetWidth; big.classList.add("fresh")

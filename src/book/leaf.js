@@ -171,10 +171,10 @@ const thumb = (u) => u > 0.72 && u < 1 ? 7.143 * Math.sin((u - 0.72) / 0.28 * PI
 // lines that all run to one point on the spine's own line, below the foot. "fan" is how much of a cone it is (0: the
 // lines are level with the spine and the page rises evenly; 0.8: only the corner comes up). Every such line keeps its
 // length and its distance from the next, so the page keeps its size, whatever the strip does.
-// tall: the page's height, in pages.
+// tall: the page's height, in pages. long: how far from the spine it is still wanted (a bookmark stands past the edge).
 const M = 72
-export function drape(leaf, fan, tall) {
-  const far = 1 / Math.max(0.02, fan), full = Math.atan(1 / far), d = full / M
+export function drape(leaf, fan, tall, long = 1) {
+  const far = 1 / Math.max(0.002, fan), full = Math.atan(long / far), d = full / M
   const g = new Float64Array((M + 1) * 6)     // for each line: which way it runs, and which way is up from the paper there
   let a = leaf.at(0)
   let gx = 0, gy = 1, gz = 0, tx = Math.cos(a), ty = 0, tz = Math.sin(a), ux = -Math.sin(a), uy = 0, uz = Math.cos(a)
