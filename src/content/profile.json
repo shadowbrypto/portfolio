@@ -26,6 +26,11 @@
   ],
   "details": [
     {
+      "group": "The font",
+      "title": "The font",
+      "text": "*My own handwriting*, drawn by hand and made into a font with *a service I built myself*."
+    },
+    {
       "group": "The book",
       "title": "The book",
       "text": "My own *Kunst & Papier Softbook*, 16 × 20 cm, with a black ribbed cover. These pages keep its proportions."
@@ -49,11 +54,6 @@
       "group": "The pen",
       "title": "The pointer",
       "text": "Cut from *a 1926 engraving* of a Wahl fountain pen."
-    },
-    {
-      "group": "The desk",
-      "title": "Your scribbles",
-      "text": "Your last *300 strokes* on the desk are kept, *only in your browser*."
     }
   ]
 }
