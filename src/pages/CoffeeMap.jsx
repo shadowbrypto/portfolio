@@ -132,7 +132,7 @@ export default function CoffeeMap() {
         $(".sub").textContent = `${i + 1} of ${coffees.length}`
         const pack = $(".pack"), img = pack.querySelector("img")
         pack.classList.toggle("bare", !c.photo)
-        pack.style.rotate = `${((lean(i + 11) - 0.5) * 5).toFixed(1)}deg`
+        pack.querySelector(".lie").style.rotate = `${((lean(i + 11) - 0.5) * 5).toFixed(1)}deg`
         if (c.photo) { img.src = bagUrl(c.photo); img.alt = `The bag of ${c.name}` } else img.removeAttribute("src")
         pack.querySelector(".stand b").textContent = c.name
         pack.querySelector(".stand i").textContent = c.origin.split(",")[0]
@@ -178,7 +178,7 @@ export default function CoffeeMap() {
       if (!was) return
       fingers.set(e.pointerId, [e.clientX, e.clientY])
       moved += Math.abs(e.clientX - was[0]) + Math.abs(e.clientY - was[1])
-      if (moved > 4 && !box.hasPointerCapture(e.pointerId)) { box.setPointerCapture(e.pointerId); box.classList.add("held") }
+      if (moved > 4 && !box.hasPointerCapture(e.pointerId)) box.setPointerCapture(e.pointerId)
       if (fingers.size === 2 && grip) {
         const [a, b] = [...fingers.values()]
         zoomAt(grip.k * (Math.hypot(a[0] - b[0], a[1] - b[1]) / grip.d), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -188,7 +188,7 @@ export default function CoffeeMap() {
         draw()
       }
     }
-    const up = (e) => { fingers.delete(e.pointerId); grip = null; if (!fingers.size) box.classList.remove("held") }
+    const up = (e) => { fingers.delete(e.pointerId); grip = null }
     const twice = (e) => { if (e.target.closest("button, .dot")) return; const p = under(e.clientX, e.clientY); glide(k * 2.2, p.x, p.y) }
     const press = (e) => {
       const b = e.target.closest("button")
@@ -221,11 +221,10 @@ export default function CoffeeMap() {
       kept = { coffee: (at + (b.classList.contains("next") ? 1 : coffees.length - 1)) % coffees.length }
       show(kept)
     }
-    // The bag, clicked, is taken up off the page and held to the eye (lift.js). It is found by where the click
-    // fell, since the bag lies turned on a right-hand page.
+    // The bag, clicked, is taken up off the page and held to the eye (lift.js).
     const bag = (e) => {
-      const pack = note()?.querySelector(".pack"), r = pack?.getBoundingClientRect()
-      if (!pack || pack.classList.contains("bare") || (e.type === "keydown" ? e.target !== pack || (e.key !== "Enter" && e.key !== " ") : e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) return
+      const pack = e.target.closest(".pack")
+      if (!pack || pack.classList.contains("bare") || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return
       e.preventDefault(); takeUp(pack.querySelector(".pcard"), pack)
     }
     note()?.addEventListener("click", bag); note()?.addEventListener("keydown", bag)
@@ -297,8 +296,11 @@ export function CoffeeNote() {
       <p className="name"></p>
       <div className="one">
         <div className="pack" role="button" tabIndex={0} aria-label="See the bag large">
-          <span className="pcard"><img alt="" draggable="false" /><span className="stand"><b></b><i></i></span></span>
-          <span className="tape" aria-hidden="true"></span>
+          {/* The lean is on what is inside: the bag itself lies flat on the page, so the pointer always finds it. */}
+          <span className="lie">
+            <span className="pcard"><img alt="" draggable="false" /><span className="stand"><b></b><i></i></span></span>
+            <span className="tape" aria-hidden="true"></span>
+          </span>
         </div>
         <div className="facts">
           <p><span className="k ef">Roastery</span><span className="by"></span></p>

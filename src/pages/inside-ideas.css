@@ -19,7 +19,7 @@
 .ii .face { transform: none; backface-visibility: visible; -webkit-backface-visibility: visible; }
 .ii .face.card { padding: 0; cursor: default; }
 .ii .face.paper { cursor: default; }
-.ii .card a { cursor: url("/paper/hand-pointing.svg") 15 5, pointer; }
+.ii .card a { cursor: pointer; }
 
 /* Printed words, as on the cover's label: Georgia small capitals in light blue. */
 .ii .printed { font: 400 11px/14px Georgia, "Times New Roman", serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--blue-light); }

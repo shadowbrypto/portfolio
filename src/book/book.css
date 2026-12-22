@@ -5,7 +5,9 @@
   /* The eye is above the desk, a little nearer the reader than the book, so the near edge of the pages just shows. */
   .desk { position: fixed; inset: 0; perspective: 3600px; perspective-origin: 50% 108%; }
   .fit { position: absolute; left: 50%; top: 50%; margin: -262px 0 0 -480px; width: 960px; height: 600px; scale: var(--s, 1); transform-style: preserve-3d; }
-  .book { position: relative; width: 960px; height: 600px; transform-style: preserve-3d; transition: transform 1250ms cubic-bezier(0.45, 0, 0.2, 1); transform: translateX(var(--shift, -240px)); pointer-events: none; }
+  .book { position: relative; width: 960px; height: 600px; transform-style: preserve-3d; transform: translateX(-240px); pointer-events: none; }
+  /* A narrow window shows one page at a time: the book moves over to it by itself. Else it moves with its cover (engine.js). */
+  .book.slides { transition: transform 700ms cubic-bezier(0.45, 0, 0.2, 1); }
 
   /* Black card, like the cover of the real one. */
   /* The cover card is ribbed: fine straight lines pressed into it, running along the spine, as on the Softbook. */
@@ -21,14 +23,12 @@
 
   /* The shadow each half of the book throws on the desk. */
   .book { --corner: 5px; }
-  .cast { position: absolute; top: 0; width: 480px; height: 600px; box-shadow: 0 14px 26px 0 rgba(40, 28, 8, 0.5), 0 3px 7px rgba(40, 28, 8, 0.4); opacity: 0; transition: opacity 500ms; pointer-events: none; }
+  .cast { position: absolute; top: 0; width: 480px; height: 600px; box-shadow: 0 14px 26px 0 rgba(40, 28, 8, 0.5), 0 3px 7px rgba(40, 28, 8, 0.4); opacity: 0; pointer-events: none; }
   .cast.left { left: 0; } .cast.right { left: 480px; }
-  .cast.on { opacity: 1; }
   /* The pages lying under the top one show beside it as their own cut edges: the same shape, corners and all,
      each a hair further out. More of them the more pages lie there (--edge, set by the engine). */
   .cast.right { box-shadow: calc(var(--edge, 0px) * 0.28) calc(var(--edge, 0px) * 0.084) 0 #f4efe3, calc(var(--edge, 0px) * 0.36) calc(var(--edge, 0px) * 0.108) 0 #a89d85, calc(var(--edge, 0px) * 0.62) calc(var(--edge, 0px) * 0.186) 0 #f1ecdf, calc(var(--edge, 0px) * 0.7) calc(var(--edge, 0px) * 0.21) 0 #a89d85, calc(var(--edge, 0px) * 0.94) calc(var(--edge, 0px) * 0.282) 0 #efe9da, calc(var(--edge, 0px) * 1.0) calc(var(--edge, 0px) * 0.3) 0 #8f8570, 0 14px 26px 0 rgba(40, 28, 8, 0.5), 0 3px 7px rgba(40, 28, 8, 0.4); }
   .cast.left { box-shadow: calc(var(--edge, 0px) * -0.28) calc(var(--edge, 0px) * 0.084) 0 #f4efe3, calc(var(--edge, 0px) * -0.36) calc(var(--edge, 0px) * 0.108) 0 #a89d85, calc(var(--edge, 0px) * -0.62) calc(var(--edge, 0px) * 0.186) 0 #f1ecdf, calc(var(--edge, 0px) * -0.7) calc(var(--edge, 0px) * 0.21) 0 #a89d85, calc(var(--edge, 0px) * -0.94) calc(var(--edge, 0px) * 0.282) 0 #efe9da, calc(var(--edge, 0px) * -1.0) calc(var(--edge, 0px) * 0.3) 0 #8f8570, 0 14px 26px 0 rgba(40, 28, 8, 0.5), 0 3px 7px rgba(40, 28, 8, 0.4); }
-  .cast.on { transition-delay: 1350ms; }
   /* The edge of each pile of pages, seen from the front: the sheets between two covers. */
   .side { position: absolute; top: 600px; width: calc(480px - var(--corner)); height: var(--h); transform-origin: 50% 0; transform: translateZ(var(--h)) rotateX(-90deg); pointer-events: none;
     background:
@@ -40,6 +40,11 @@
 
   .leaf { pointer-events: none; position: absolute; left: 480px; top: 0; width: 480px; height: 600px; transform-origin: 0 50%; transform-style: preserve-3d; }
   .face { pointer-events: auto; position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 32px 30px 30px 46px; overflow: hidden; }
+  /* The side a leaf lies on is put away, not only turned away (engine.js: lay), and in Safari alone every page is a
+     layer of its own: or the pictures of one page show through another there, and a page just uncovered is blank for
+     half a turn. */
+  .book > .leaf.over > .recto, .book > .leaf:not(.over) > .verso { visibility: hidden; }
+  @supports (font: -apple-system-body) { .book > .leaf > .face { will-change: transform; } }
   /* Card and paper are cut, not drawn: the outer corners are a little soft, never a perfect right angle. */
   .face { border-radius: 0 var(--corner) var(--corner) 0; }
   .face.verso { border-radius: var(--corner) 0 0 var(--corner); }
@@ -47,13 +52,13 @@
   .cast.left, .fall.left { border-radius: var(--corner) 0 0 var(--corner); }
   .face.paper { box-shadow: 0 0 0 0.5px var(--paper-edge), inset 0 -1px 0 rgba(120, 100, 60, 0.16); color: var(--black); }
   .verso { transform: rotateY(180deg); padding: 32px 46px 30px 30px; }
-  /* Inside the book nothing writes. The pointer is the ordinary one, a pointing hand on what can be pressed, and
-     the turning hand only at a corner that turns the page (`at-corner`, set by the engine). Phosphor Icons (MIT),
-     fill weight. */
-  .recto, .verso { cursor: default; }
-  .recto.at-corner { cursor: url("/paper/hand-swipe-left.svg") 13 8, pointer; }
-  .verso.at-corner { cursor: url("/paper/hand-swipe-right.svg") 13 8, pointer; }
-  .mark, .face a, .face button { cursor: url("/paper/hand-pointing.svg") 15 5, pointer; }
+  /* Three pointers and no more: the nib on the desk (nib.js), and in the book the ordinary arrow, or the ordinary hand
+     on whatever can be pressed, the corner that turns the page (`at-corner`, set by the engine) among it. */
+  .face { cursor: default; touch-action: pinch-zoom; }
+  .face.at-corner, .mark, .face a, .face button { cursor: pointer; }
+  /* One answer to being pointed at, for everything made of paper that can be pressed (a slip, a clipping, a print, a
+     stamp, a bag): it lifts a hair and its shadow deepens, and nothing else about it changes. It moves by --up, over
+     --lift (paper.css); the shadow is each thing's own. What is only ink goes from its resting strength to full, and stays put. */
   /* The gutter: every page rolls down into the spine, and the light goes with it. */
   /* Not a ruled band: the fall-off is long and soft, and the page does not lie evenly down its height: it dips a
      little more a third of the way down and again near the foot, and stands a touch prouder between. */
@@ -80,7 +85,6 @@
   .verso.paper::after { left: 0; background: linear-gradient(to right, rgba(255, 255, 255, 0.22), transparent); }
   /* Card has thickness: its lit edge catches the lamp, the far edge falls away. Paper has a faint far edge too. */
   .cover .face { box-shadow: 0 0 0 1px #000, inset 1px 1px 0 rgba(255, 255, 255, 0.1), inset -1px -1px 0 rgba(0, 0, 0, 0.55); }
-  .done .w { clip-path: none !important; animation: none !important; }
 
   /* A page while it turns: cut into strips hinged to each other, so it can bend like a sheet does. */
   .bend { position: absolute; left: 480px; top: 0; width: 0; height: 600px; transform-style: preserve-3d; pointer-events: none; }
@@ -114,7 +118,7 @@
      level, and in it the CV as a small white card of which only the top edge shows. The pocket is one link and is
      never moved itself; pointed at (or reached by keyboard), the card comes straight up out of it, far enough to
      read, and goes back when left. A click keeps a copy. Under a finger the first touch draws it up (.up). */
-  .pocket { position: absolute; left: 62px; bottom: 60px; width: 124px; height: 162px; display: block; overflow: hidden; color: var(--black); text-decoration: none; outline: none; cursor: url("/paper/hand-pointing.svg") 15 5, pointer; }
+  .pocket { position: absolute; left: 62px; bottom: 60px; width: 124px; height: 162px; display: block; overflow: hidden; color: var(--black); text-decoration: none; outline: none; cursor: pointer; }
   .pocket .cv { position: absolute; left: 11px; right: 12px; bottom: 7px; height: 92px; padding: 13px 9px 7px; background: #fbf9f3; rotate: -0.8deg; box-shadow: 0 0 0 0.5px rgba(70, 58, 34, 0.3), 0 1px 3px rgba(0, 0, 0, 0.5); transition: translate 520ms var(--settle); }
   .pocket .cv b { display: block; font-size: 25px; line-height: 26px; font-weight: var(--nib-b); color: var(--blue); }
   .pocket .cv span { display: flex; align-items: center; gap: 4px; margin-top: 1px; font-size: 15px; line-height: 18px; color: var(--black-light); white-space: nowrap; }
@@ -124,7 +128,7 @@
   .pocket:hover .cv, .pocket:focus-visible .cv, .pocket.up .cv { translate: 0 -56px; }
   .pocket:focus-visible > i { outline: 2px solid var(--blue); outline-offset: -3px; clip-path: none; }
   @media (prefers-reduced-motion: reduce) { .pocket .cv { transition: none; } }
-    .open-hint { position: absolute; left: 50%; translate: -50% 0; bottom: 24px; padding: 6px 14px; cursor: url("/paper/hand-pointing.svg") 15 5, pointer; text-align: center; color: rgba(247, 243, 234, 0.5); }
+    .open-hint { position: absolute; left: 50%; translate: -50% 0; bottom: 24px; padding: 6px 14px; cursor: pointer; text-align: center; color: rgba(247, 243, 234, 0.5); }
 
   /* Bookmarks: the corner bookmarks my sister drew, as she drew them, one drawing each: a triangle standing above the
      page it marks, the name on a small label pasted at its foot. They turn with their page. */
@@ -164,11 +168,8 @@
   .win.back .mark span:first-child::before { inset: -1px -1px 12px -1px; clip-path: var(--tri-line); }
   .copy .mark { z-index: 2; }
   /* Bookmarks are never faded, open section or not: depth comes from their shadows alone. */
-  /* The change between faded and not is eased, so the bookmark of the section just opened comes into the light. */
   .mark span:first-child { transition: filter 260ms; }
   .leaf.landed .mark span:first-child { transition: none; }
-  .mark[data-away] span:first-child { filter: drop-shadow(1px 2px 2px rgba(40, 28, 8, 0.4)); }
-  .mark[data-away]:hover span:first-child, .mark[data-away]:focus-visible span:first-child { filter: drop-shadow(1.5px 3px 3px rgba(40, 28, 8, 0.46)); }
   /* A bookmark on a turned page is seen from behind: the same shape, no name, and the drawing carried on over the
      strip below the triangle. There the drawing is laid a second time, mirrored at the triangle's foot so the lines
      meet, over a larger piece of it that reaches into the corners. */
@@ -188,7 +189,6 @@
      bookmark exactly as it lies. */
   .mark:active, .book.turning .mark { translate: none !important; transition-duration: 70ms; }
   .mark:active span, .book.turning .mark span:first-child { filter: drop-shadow(1px 2px 2px rgba(40, 28, 8, 0.4)) !important; transition-duration: 70ms; }
-  .book.turning .mark[data-away] span:first-child, .snap:not(.back) .mark[data-away] span, .win.front .mark[data-away] span { filter: drop-shadow(1px 2px 2px rgba(40, 28, 8, 0.4)) !important; }
   .mark:focus-visible { outline: none; text-decoration: underline; }
 
   /* What is written in it. */
@@ -200,10 +200,11 @@
 
   /* Inside the front cover: one thing from each section stuck to the card (a print, a torn note of where I have
      worked, a few stamps), each with a kraft slip that counts the rest and opens that section. */
-  .inside-slip { position: absolute; display: block; color: var(--black); text-decoration: none; filter: drop-shadow(1px 2px 1.5px rgba(0, 0, 0, 0.6)); }
-  .inside-slip .lie { display: flex; align-items: center; gap: 6px; padding: 4px 12px 6px 9px; font-size: 20px; line-height: 25px; white-space: nowrap; rotate: var(--lean); background: url("/paper/paper-kraft.webp") #dccaa3; background-size: 256px; background-blend-mode: multiply; clip-path: polygon(0 8%, 4% 0, 22% 5%, 48% 0, 74% 4%, 97% 0, 100% 30%, 97% 62%, 100% 96%, 78% 100%, 50% 95%, 24% 100%, 3% 96%, 0 60%, 3% 34%); transition: rotate 220ms var(--settle), translate 220ms var(--settle); }
+  .inside-slip { position: absolute; display: block; color: var(--black); text-decoration: none; filter: drop-shadow(1px 2px 1.5px rgba(0, 0, 0, 0.6)); transition: filter var(--lift); }
+  .inside-slip .lie { display: flex; align-items: center; gap: 6px; padding: 4px 12px 6px 9px; font-size: 20px; line-height: 25px; white-space: nowrap; rotate: var(--lean); background: url("/paper/paper-kraft.webp") #dccaa3; background-size: 256px; background-blend-mode: multiply; clip-path: polygon(0 8%, 4% 0, 22% 5%, 48% 0, 74% 4%, 97% 0, 100% 30%, 97% 62%, 100% 96%, 78% 100%, 50% 95%, 24% 100%, 3% 96%, 0 60%, 3% 34%); transition: translate var(--lift); }
   .inside-slip svg { flex: none; color: var(--blue); }
-  .inside-slip:hover .lie, .inside-slip:focus-visible .lie { rotate: 0deg; translate: 0 -3px; color: var(--blue); }
+  .inside-slip:hover .lie, .inside-slip:focus-visible .lie { translate: 0 var(--up); }
+  .inside-slip:hover, .inside-slip:focus-visible { filter: drop-shadow(1px 4px 3px rgba(0, 0, 0, 0.6)); }
   .inside { position: absolute; inset: 0; }
   .inside .print { position: absolute; left: 46px; top: 50px; }
   .inside .print > .lie { position: absolute; inset: 0; rotate: -3.2deg; filter: drop-shadow(1px 3px 3px rgba(0, 0, 0, 0.6)); }
@@ -220,8 +221,8 @@
   .inside .note .inside-slip { left: -52px; bottom: -24px; --lean: 2.6deg; }
   .inside .few { position: absolute; left: 44px; top: 446px; display: flex; }
   .inside .few .stamp { margin: 0 -1px; filter: drop-shadow(0.5px 1.5px 1.5px rgba(0, 0, 0, 0.6)); }
-  /* Under the pointer a stamp here does what one on the Coffee page does: it straightens, rises a little and comes
-     to the top, above its neighbours and the kraft slip. */
+  /* Under the pointer a stamp here does what one on the Coffee page does: it lifts and comes to the top, above its
+     neighbours and the kraft slip. */
   .inside .few .stamp:hover { z-index: 3; filter: drop-shadow(1px 3px 2.5px rgba(0, 0, 0, 0.7)); }
   .inside .few .inside-slip { left: 150px; top: 76px; --lean: -2.2deg; }
 
@@ -253,26 +254,22 @@
   /* A colour's number, in the fine nib, after a dab of the ink itself. */
   .sofar .hex { white-space: nowrap; }
   .sofar .hex i { display: inline-block; width: 13px; height: 12px; margin: 0 4px 0 1px; vertical-align: -1px; background: currentColor; border-radius: 52% 48% 55% 45% / 46% 54% 47% 53%; }
-  /* The four drawings at the size they are on the book, each on the page with a short shadow. Pointed at, one stirs;
+  /* The four drawings at the size they are on the book, each on the page with a short shadow. Pointed at, one lifts;
      pressed, it is laid out large under the row. */
   .sofar .marks4 { position: relative; display: flex; flex-wrap: wrap; gap: 0 16px; margin: 8px 0 0 2px; }
   .sofar .stamps4 { display: flex; gap: 3px; margin: 8px 0 -2px 0; }
   .sofar .stamps4 .stamp { flex: none; }
-  .sofar .stamps4 .stamp:hover { animation: stir 520ms var(--settle); }
-  .sofar .marks4 button { padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%; filter: drop-shadow(0 1px 1.5px rgba(40, 28, 8, 0.4)); transition: translate 200ms var(--settle); }
+  .sofar .marks4 button { padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%; filter: drop-shadow(0 1px 1.5px rgba(40, 28, 8, 0.4)); transition: translate var(--lift), filter var(--lift); }
   .sofar .marks4 button img { display: block; width: 84px; height: 42px; }
   .sofar .marks4 button:nth-child(2) { rotate: 1.5deg; } .sofar .marks4 button:nth-child(3) { rotate: -1.2deg; } .sofar .marks4 button:nth-child(4) { rotate: 0.8deg; }
-  .sofar .marks4 button:hover, .sofar .marks4 button:focus-visible { animation: stir 520ms var(--settle); outline: none; }
-  .sofar .marks4 button[aria-pressed="true"] { translate: 0 -4px; }
+  .sofar .marks4 button:hover, .sofar .marks4 button:focus-visible, .sofar .marks4 button[aria-pressed="true"] { translate: 0 var(--up); filter: drop-shadow(0 3px 3px rgba(40, 28, 8, 0.42)); outline: none; }
   /* The large one is laid on the page over what is under the row, as a slip put down on a notebook is. */
   .sofar .marks4 .full { position: absolute; left: 50%; top: calc(100% + 10px); z-index: 6; width: 300px; height: 150px; margin-left: -150px; pointer-events: none; opacity: 0; scale: 0.5; transform-origin: 50% 0; rotate: -2deg; filter: drop-shadow(0 3px 5px rgba(40, 28, 8, 0.45)); transition: opacity 220ms, scale 380ms var(--settle); }
   .sofar .marks4[data-open] .full { opacity: 1; scale: 1; }
-  @keyframes stir { 0% { rotate: 0deg; } 25% { rotate: -5deg; } 55% { rotate: 4deg; } 80% { rotate: -1.5deg; } 100% { rotate: 0deg; } }
-  @media (prefers-reduced-motion: reduce) { .sofar .marks4 button:hover { animation: none; } .sofar .marks4 .full { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .sofar .marks4 .full { transition: none; } }
   /* The line under Coffee is kept to one line. */
   .note.one { font-size: 21px; white-space: nowrap; }
-  .worldbox { position: relative; margin: 12px -30px 0 -8px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .worldbox.held { cursor: grabbing; }
+  .worldbox { position: relative; margin: 12px -30px 0 -8px; touch-action: none; user-select: none; -webkit-user-select: none; }
   .world { display: block; width: 100%; height: auto; overflow: hidden; }
   /* Looked at closer, the map runs out softly at the edges of its place on the page, not at a ruled frame. */
   .worldbox.zoomed .world { -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
@@ -283,7 +280,7 @@
   .world .borders { stroke: var(--black-light); stroke-width: calc(1.1px / var(--k, 1)); stroke-dasharray: calc(6px / var(--k, 1)) calc(5px / var(--k, 1)); opacity: 0; transition: opacity 260ms; }
   .worldbox.near .borders { opacity: 0.42; }
   /* A place coffee was bought: a blue dot, larger where more was bought. Pointed at, the pen rings it. */
-  .world .dot { cursor: url("/paper/hand-pointing.svg") 15 5, pointer; outline: none; }
+  .world .dot { cursor: pointer; outline: none; }
   .world .dot .reach { fill: transparent; }
   .world .dot .spot { fill: var(--blue); transition: transform 180ms var(--settle); }
   .world .dot .ring { fill: none; stroke: var(--blue); stroke-width: 1.8px; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 380ms var(--settle); rotate: -70deg; }
@@ -294,19 +291,16 @@
   .zoom .all:hover, .zoom .all:focus-visible { opacity: 1; outline: none; }
   /* Out of sight it still holds its place: nothing beneath the map moves when the map is looked at closer. */
   .zoom .all[hidden] { display: block; visibility: hidden; }
-  /* The ink button: a sign from the handwriting in a ring the pen drew, which is never a true circle. Pointed at, the
-     ring is gone over again, a little off the first; pressed, it gives under the finger. */
-  .ink { position: relative; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; background: none; color: var(--black); font: inherit; font-size: 25px; line-height: 1; font-weight: var(--nib-b); opacity: 0.55; transition: opacity 160ms, scale 140ms var(--settle), rotate 220ms var(--settle); }
+  /* The ink button: a sign from the handwriting in a ring the pen drew, which is never a true circle. Pressed, it
+     gives a little under the finger. */
+  .ink { position: relative; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; background: none; color: var(--black); font: inherit; font-size: 25px; line-height: 1; font-weight: var(--nib-b); opacity: 0.55; transition: opacity 160ms, scale 140ms var(--settle); }
   .ink span { display: block; margin-top: -3px; }
-  .ink::before, .ink::after { content: ""; position: absolute; inset: 0; border: 1.3px solid currentColor; border-radius: 54% 46% 51% 49% / 47% 55% 45% 53%; rotate: -8deg; transition: rotate 260ms var(--settle), opacity 200ms; }
+  .ink::before, .ink::after { content: ""; position: absolute; inset: 0; border: 1.3px solid currentColor; border-radius: 54% 46% 51% 49% / 47% 55% 45% 53%; rotate: -8deg; }
   .ink::after { inset: -0.5px 0.5px 0.5px -1px; border-radius: 47% 53% 46% 54% / 55% 46% 54% 45%; border-width: 1px; border-color: currentColor transparent transparent currentColor; rotate: 24deg; opacity: 0.55; }
   .ink.out::before { border-radius: 49% 51% 55% 45% / 53% 47% 52% 48%; rotate: 11deg; }
   .ink:hover, .ink:focus-visible { opacity: 1; outline: none; }
-  .ink:hover::after, .ink:focus-visible::after { rotate: 96deg; opacity: 0.9; }
-  .ink:hover::before, .ink:focus-visible::before { rotate: 4deg; }
-  .ink:active { scale: 0.88; rotate: -6deg; }
-  .ink[disabled] { opacity: 0.22; cursor: default; scale: 1; rotate: none; }
-  .ink[disabled]::after { rotate: 24deg; opacity: 0.55; }
+  .ink:active { scale: 0.92; }
+  .ink[disabled] { opacity: 0.22; cursor: default; scale: 1; }
   /* The coffees, as stamps stuck in under the map: toothed all round, none quite straight, edges just touching: only a corner here and there lies over its neighbour. */
   .stamps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; margin: 18px -22px 0 0; padding: 6px 0 0; }
   /* More than one row: the stamps are a little smaller and the rows come closer to the map, and the rows come a little closer to the map. */
@@ -320,7 +314,7 @@
   .stamps.pile .stamp:nth-child(n+8):nth-child(-n+14) { --row: 17px; }
   .stamps.pile .stamp:nth-child(n+15):nth-child(-n+21) { --row: -12px; }
   .stamps.pile .stamp:nth-child(n+22) { --row: 9px; }
-  .stamps.pile .stamp:hover, .stamps.pile .stamp:focus-visible, .stamps.pile .stamp.lit { rotate: calc(var(--lean) * 1.1); translate: calc(var(--dx) + var(--row, 0px)) calc(var(--drop) * 1.5 - 2px); z-index: auto; }
+  .stamps.pile .stamp:hover, .stamps.pile .stamp:focus-visible, .stamps.pile .stamp.lit { translate: calc(var(--dx) + var(--row, 0px)) calc(var(--drop) * 1.5 + var(--up)); z-index: auto; }
   .stamps.pile .stamp:hover, .stamps.pile .stamp:focus-visible { z-index: 3; }
   /* A town pointed at on the map: every stamp bought there comes up out of the pile, whole, and stands a little
      proud of the rest, so they can be counted at a glance. */
@@ -328,7 +322,7 @@
   .stamps.pile { padding-bottom: 19px; }
   /* The picked stamp comes to the top of the pile, so a dot on the map can show which stamp is its own. */
   .stamps.many .stamp .blank i { font-size: 9px; }
-  .stamp { position: relative; width: 57px; height: 71px; margin: 0 1px 5px; padding: 0; border: 0; background: none; font: inherit; rotate: var(--lean); translate: 0 var(--drop); filter: drop-shadow(0.5px 1.5px 1.2px rgba(40, 28, 8, 0.42)); transition: rotate 220ms var(--settle), translate 220ms var(--settle), scale 220ms var(--settle), filter 220ms, opacity 200ms; }
+  .stamp { position: relative; width: 57px; height: 71px; margin: 0 1px 5px; padding: 0; border: 0; background: none; font: inherit; rotate: var(--lean); translate: 0 var(--drop); filter: drop-shadow(0.5px 1.5px 1.2px rgba(40, 28, 8, 0.42)); transition: rotate var(--lift), translate var(--lift), scale var(--lift), filter var(--lift); }
   .stamp .perf { position: absolute; inset: 0; padding: 6px; background: #f3eee1; -webkit-mask: linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px) no-repeat, radial-gradient(circle 2.4px, transparent 96%, #000) -4px -4px / 8px 8px; mask: linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px) no-repeat, radial-gradient(circle 2.4px, transparent 96%, #000) -4px -4px / 8px 8px; }
   .stamp .blank { width: 100%; height: 100%; }
   .stamp img { display: block; width: 100%; flex: 1; min-height: 0; object-fit: cover; }
@@ -342,7 +336,7 @@
      (the one place the fill weight is not used), tipped a little, so it reads as put there with the pen. */
   .stamp .blank i { display: flex; align-items: center; justify-content: flex-end; gap: 1px; margin: 0 -1px; font-style: normal; font-size: 9.5px; line-height: 12px; letter-spacing: -0.15px; white-space: nowrap; color: var(--black); }
   .stamp .blank i svg { flex: none; rotate: -9deg; color: var(--blue); }
-  .stamp:hover, .stamp:focus-visible, .stamp.lit { rotate: calc(var(--lean) * 0.6); translate: 0 calc(var(--drop) - 2px); scale: 1.03; z-index: 2; outline: none; filter: drop-shadow(1px 3px 2.5px rgba(40, 28, 8, 0.4)); }
+  .stamp:hover, .stamp:focus-visible, .stamp.lit { translate: 0 calc(var(--drop) + var(--up)); z-index: 2; outline: none; filter: drop-shadow(1px 3px 2.5px rgba(40, 28, 8, 0.4)); }
   /* The facing page: the coffee that was picked, in full. Its bag taped in (or, until there is a picture, its name
      on a wash of ink), what it is in black, the comment in blue, and how good it was in beans. */
   .coffee-note { position: relative; height: 372px; }
@@ -356,6 +350,7 @@
   .coffee-note .name { font-size: 36px; line-height: 46px; font-weight: var(--nib-b); color: var(--black); padding-right: 70px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .coffee-note .one { display: flex; gap: 18px; align-items: stretch; margin-top: 16px; height: 284px; }
   .coffee-note .pack { position: relative; flex: none; width: 224px; height: 284px; filter: drop-shadow(1px 3px 3px rgba(40, 28, 8, 0.34)); }
+  .coffee-note .pack .lie { display: block; height: 100%; position: relative; }
   .coffee-note .pack .tape { width: 58px; height: 18px; margin-left: -29px; top: -9px; rotate: 3deg; }
   .coffee-note .pack .pcard { padding: 9px; }
   .coffee-note .pack .stand { display: none; }
@@ -409,11 +404,12 @@
   /* Where else to find me: a torn slip each, white and kraft by turns, pasted along the foot, none straight. The
      angle is on the paper inside, so the link itself lies flat (see the rule on right-hand pages). */
   .slips { position: absolute; left: 30px; right: 22px; bottom: 62px; display: flex; justify-content: space-between; margin: 0; }
-  .slips > * { display: block; color: var(--black); text-decoration: none; filter: drop-shadow(1px 2px 1.5px rgba(40, 28, 8, 0.4)); }
-  .slips .lie { display: flex; align-items: center; gap: 6px; padding: 5px 10px 7px 8px; font-size: 19px; line-height: 24px; rotate: var(--lean); translate: 0 var(--drop); background-color: #fbf9f3; clip-path: polygon(0 8%, 4% 0, 22% 5%, 48% 0, 74% 4%, 97% 0, 100% 30%, 97% 62%, 100% 96%, 78% 100%, 50% 95%, 24% 100%, 3% 96%, 0 60%, 3% 34%); transition: translate 220ms var(--settle), rotate 220ms var(--settle); }
+  .slips > * { display: block; color: var(--black); text-decoration: none; filter: drop-shadow(1px 2px 1.5px rgba(40, 28, 8, 0.4)); transition: filter var(--lift); }
+  .slips .lie { display: flex; align-items: center; gap: 6px; padding: 5px 10px 7px 8px; font-size: 19px; line-height: 24px; rotate: var(--lean); translate: 0 var(--drop); background-color: #fbf9f3; clip-path: polygon(0 8%, 4% 0, 22% 5%, 48% 0, 74% 4%, 97% 0, 100% 30%, 97% 62%, 100% 96%, 78% 100%, 50% 95%, 24% 100%, 3% 96%, 0 60%, 3% 34%); transition: translate var(--lift); }
   .slips > :nth-child(odd) .lie { background: url("/paper/paper-kraft.webp") #dccaa3; background-size: 256px; background-blend-mode: multiply; }
   .slips svg { flex: none; color: var(--blue); }
-  .slips a:hover .lie, .slips a:focus-visible .lie { rotate: 0deg; translate: 0 calc(var(--drop) - 3px); color: var(--blue); }
+  .slips a:hover .lie, .slips a:focus-visible .lie { translate: 0 calc(var(--drop) + var(--up)); }
+  .slips a:hover, .slips a:focus-visible { filter: drop-shadow(1px 4px 3px rgba(40, 28, 8, 0.38)); }
   .slips a:focus-visible { outline: none; }
 /* Work, left page: the places worked at, on a pen line down the page with a dot at each. The line is a little off
      true and the dots are not quite round. */
@@ -434,7 +430,7 @@
   .clips { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 30px; margin: 14px 0 0; }
   .clip { display: block; color: var(--black); text-decoration: none; }
   .clip:nth-child(even) { margin-top: 30px; }
-  .clip .lie { position: relative; display: block; width: 172px; height: 116px; rotate: var(--lean); filter: drop-shadow(1px 3px 3px rgba(40, 28, 8, 0.36)); transition: rotate 240ms var(--settle), scale 240ms var(--settle); }
+  .clip .lie { position: relative; display: block; width: 172px; height: 116px; rotate: var(--lean); filter: drop-shadow(1px 3px 3px rgba(40, 28, 8, 0.36)); transition: translate var(--lift), filter var(--lift); }
   .clip .pcard { padding: 6px; }
   .clip .pcard i { display: grid; place-items: center; width: 100%; height: 100%; font-style: normal; font-size: 17px; color: var(--black-light); background: color-mix(in srgb, var(--blue) 12%, #e9e4d8); }
   .clip .tape.tl, .clip .tape.tr { width: 48px; height: 15px; top: 2px; }
@@ -445,8 +441,7 @@
   .clip .row b { font-weight: var(--nib-b); color: var(--black); }
   .clip .row span { font-size: 17px; color: var(--black); }
   .clip .sum { display: block; font-size: 17px; line-height: 22px; color: var(--blue); }
-  a.clip:hover .lie, a.clip:focus-visible .lie { rotate: 0deg; scale: 1.03; }
-  a.clip:hover .row b, a.clip:focus-visible .row b { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+  a.clip:hover .lie, a.clip:focus-visible .lie { translate: 0 var(--up); filter: drop-shadow(1px 5px 4.5px rgba(40, 28, 8, 0.36)); }
   a.clip:focus-visible { outline: none; }
   .fact { color: var(--black); }
   /* The page number stands in the outer corner, clear of whatever is stuck on the page. */
@@ -460,8 +455,8 @@
   .album p { margin: 0; }
   .album .place { display: grid; place-items: center; height: 300px; }
   .bigprint, .thumb { position: relative; display: block; padding: 0; border: 0; background: none; font: inherit; }
-  .bigprint { filter: drop-shadow(1px 3px 3px rgba(40, 28, 8, 0.34)); transition: filter 220ms; }
-  .bigprint:hover, .bigprint:focus-visible { filter: drop-shadow(2px 5px 5px rgba(40, 28, 8, 0.32)); outline: none; }
+  .bigprint { filter: drop-shadow(1px 3px 3px rgba(40, 28, 8, 0.34)); transition: translate var(--lift), filter var(--lift); }
+  .bigprint:hover, .bigprint:focus-visible { translate: 0 var(--up); filter: drop-shadow(2px 5px 5px rgba(40, 28, 8, 0.32)); outline: none; }
   .pcard { position: absolute; inset: 0; padding: 9px; background: #fbf9f3; }
   .pcard img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* Laid down afresh, a print comes up pale and warm, as it does in the tray, then clears. */
@@ -469,14 +464,17 @@
   @keyframes develop { from { opacity: 0.25; filter: sepia(0.6) brightness(1.2) contrast(0.8); } }
   /* A print taken up off the page (lift.js): it is held over everything, the book under it darker and out of
      focus, and its shadow falls far and soft. Its tape and slip stay on the page. */
-  .taken { position: fixed; inset: 0; z-index: 1000; outline: none; cursor: url("/paper/hand-pointing.svg") 15 5, pointer; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  .taken { position: fixed; inset: 0; z-index: 1000; outline: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; }
   .taken .dim { position: absolute; inset: 0; opacity: 0; background: rgba(46, 34, 12, 0.34); -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px); transition: opacity 520ms var(--settle); }
   .taken.up .dim { opacity: 1; }
   .taken .hold { position: absolute; left: 0; top: 0; filter: drop-shadow(1px 3px 3px rgba(40, 28, 8, 0.34)); transition: transform 620ms var(--settle), filter 620ms var(--settle); }
   .taken.up .hold { filter: drop-shadow(5px 14px 16px rgba(30, 20, 4, 0.42)); }
   .taken.still .dim, .taken.still .hold { transition: none; }
-  .coffee-note .pack:not(.bare) { cursor: url("/paper/hand-pointing.svg") 15 5, pointer; }
-  .coffee-note .pack:focus-visible { outline: none; filter: drop-shadow(2px 5px 5px rgba(40, 28, 8, 0.32)); }
+  .coffee-note .pack:not(.bare) { cursor: pointer; }
+  .coffee-note .pack { transition: filter var(--lift); }
+  .coffee-note .pack .lie { transition: translate var(--lift); }
+  .coffee-note .pack:not(.bare):hover, .coffee-note .pack:focus-visible { outline: none; filter: drop-shadow(2px 5px 5px rgba(40, 28, 8, 0.32)); }
+  .coffee-note .pack:not(.bare):hover .lie, .coffee-note .pack:focus-visible .lie { translate: 0 var(--up); }
   /* A strip of the desk's own kraft paper as tape, torn at both ends. */
   .tape { position: absolute; left: 50%; top: -11px; width: 82px; height: 21px; margin-left: -41px; rotate: -2.4deg; background: url("/paper/paper-kraft.webp") #d2bb8c; background-size: 256px; background-blend-mode: multiply; box-shadow: inset 0 0 0 0.5px rgba(60, 44, 16, 0.18); clip-path: polygon(0 12%, 2% 0, 4% 9%, 97% 2%, 100% 14%, 98% 31%, 100% 52%, 97% 70%, 100% 90%, 98% 100%, 3% 96%, 0 84%, 2% 62%, 0 41%, 3% 25%); opacity: 0.94; }
   .tape.tl, .tape.tr { width: 64px; height: 19px; margin: 0; top: 3px; }
@@ -492,13 +490,13 @@
   .album .pager { top: -46px; }
   .prints { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0; margin: 0 -10px 0 -12px; padding-top: 6px; }
   .thumb { height: var(--h); margin: var(--mt) -5px var(--mb) -5px; z-index: var(--z); }
-  .thumb .lie { position: absolute; inset: 0; filter: drop-shadow(0.5px 2px 2px rgba(40, 28, 8, 0.4)); transition: scale 200ms var(--settle), filter 200ms; }
+  .thumb .lie { position: absolute; inset: 0; filter: drop-shadow(0.5px 2px 2px rgba(40, 28, 8, 0.4)); transition: translate var(--lift), filter var(--lift); }
   .thumb .pcard { padding: 5px; }
   .thumb .tape { width: 44px; height: 14px; margin-left: -22px; top: -7px; }
   .thumb .tape.tl, .thumb .tape.tr { width: 40px; height: 13px; margin: 0; top: 2px; }
   .thumb .tape.tl { left: -13px; } .thumb .tape.tr { right: -13px; left: auto; }
   .thumb:hover, .thumb:focus-visible { outline: none; z-index: 20; }
-  .thumb:hover .lie, .thumb:focus-visible .lie { scale: 1.05; filter: drop-shadow(1px 4px 3px rgba(40, 28, 8, 0.4)); }
+  .thumb:hover .lie, .thumb:focus-visible .lie { translate: 0 var(--up); filter: drop-shadow(1px 4px 3px rgba(40, 28, 8, 0.4)); }
   /* A few words written beside a print. */
   .thumb .scribble { position: absolute; left: 4px; top: calc(100% + 1px); z-index: 3; font-size: 17px; line-height: 18px; color: var(--blue); white-space: nowrap; pointer-events: none; }
   /* A place is ringed with the pen, as the chosen print is: a loop that is never a true oval, gone round once and a
@@ -521,14 +519,13 @@
 
   /* Turning by hand comes first; these are a quiet second way: two small arrows either side of where you are. */
   nav.turn { position: fixed; left: 0; right: 0; bottom: 12px; width: max-content; margin: 0 auto; display: flex; justify-content: center; align-items: center; gap: 6px; color: var(--black); z-index: 5; }
-  nav.turn .arrow { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--black-light); opacity: 0.55; cursor: pointer; transition: opacity 200ms, translate 200ms var(--settle); }
+  nav.turn .arrow { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--black-light); opacity: 0.55; cursor: pointer; touch-action: manipulation; }
   nav.turn .arrow:hover, nav.turn .arrow:focus-visible { opacity: 1; outline: none; }
-  nav.turn .arrow:first-child:hover { translate: -2px 0; } nav.turn .arrow:last-child:hover { translate: 2px 0; }
   nav.turn .arrow:focus-visible { box-shadow: 0 0 0 1.5px var(--black-light); }
-  nav.turn .arrow[disabled] { opacity: 0.18; cursor: default; translate: none; }
+  nav.turn .arrow[disabled] { opacity: 0.18; cursor: default; }
   nav.turn .where { color: var(--black-light); min-width: 120px; text-align: center; }
   /* Where ink has run under them they turn to the paper's white, which reads on blue and on black alike. */
-  nav.turn .where, nav.turn .arrow { transition: color 240ms, opacity 160ms, translate 160ms; }
+  nav.turn .where, nav.turn .arrow { transition: color 240ms, opacity 160ms; }
   nav.turn [data-inked] { color: var(--paper); }
   nav.turn .arrow[data-inked] { opacity: 0.8; }
   nav.turn .arrow[data-inked][disabled] { opacity: 0.32; }
@@ -538,14 +535,14 @@
   /* Arriving: the book is dropped onto the desk from above. It comes down turning a little, lands, and settles.
      Its shadow is on the desk the whole time: wide and faint while the book is high, tight when it lands. */
   .book.drop { animation: drop 640ms both; }
-  .book.drop .cast { opacity: 0; transition: none; }
+  .book.drop .cast { opacity: 0 !important; }
   @keyframes drop {
-    0% { transform: translateX(var(--shift, -240px)) translate3d(-6px, -10px, 170px) rotateZ(-2.4deg) rotateX(3deg) rotateY(-1.5deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
-    46% { transform: translateX(var(--shift, -240px)) translate3d(0, 0, 0) rotateZ(0.5deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
-    64% { transform: translateX(var(--shift, -240px)) translate3d(0, 0, 16px) rotateZ(-0.2deg) rotateX(-0.6deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
-    82% { transform: translateX(var(--shift, -240px)) translate3d(0, 0, 0) rotateZ(0.08deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
-    91% { transform: translateX(var(--shift, -240px)) translate3d(0, 0, 3px); animation-timing-function: ease-in; }
-    100% { transform: translateX(var(--shift, -240px)); }
+    0% { transform: translateX(-240px) translate3d(-6px, -10px, 170px) rotateZ(-2.4deg) rotateX(3deg) rotateY(-1.5deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+    46% { transform: translateX(-240px) translate3d(0, 0, 0) rotateZ(0.5deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+    64% { transform: translateX(-240px) translate3d(0, 0, 16px) rotateZ(-0.2deg) rotateX(-0.6deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
+    82% { transform: translateX(-240px) translate3d(0, 0, 0) rotateZ(0.08deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+    91% { transform: translateX(-240px) translate3d(0, 0, 3px); animation-timing-function: ease-in; }
+    100% { transform: translateX(-240px); }
   }
   .landing { position: absolute; top: 0; height: 600px; border-radius: 0 var(--corner, 5px) var(--corner, 5px) 0; background: rgba(40, 28, 8, 0.55); pointer-events: none; animation: landing 640ms both; }
   @keyframes landing {

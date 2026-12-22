@@ -421,9 +421,9 @@ export default function Book() {
         </div>
       </main>
       <nav className="turn ef" aria-label="Pages">
-        <button className="arrow" data-desk="" aria-label="Turn back" disabled={turned === 0} onClick={() => engine.current?.prev()}><ArrowLeft weight="fill" size={20} aria-hidden="true" /></button>
+        <button className="arrow" data-desk="" data-hand="" aria-label="Turn back" disabled={turned === 0} onPointerDown={() => engine.current?.keep(-1)} onClick={() => engine.current?.step(-1)}><ArrowLeft weight="fill" size={20} aria-hidden="true" /></button>
         <span className="where" data-desk="">{where}</span>
-        <button className="arrow" data-desk="" aria-label="Turn the page" disabled={turned === count} onClick={() => engine.current?.next()}><ArrowRight weight="fill" size={20} aria-hidden="true" /></button>
+        <button className="arrow" data-desk="" data-hand="" aria-label="Turn the page" disabled={turned === count} onPointerDown={() => engine.current?.keep(1)} onClick={() => engine.current?.step(1)}><ArrowRight weight="fill" size={20} aria-hidden="true" /></button>
       </nav>
     </>
   )

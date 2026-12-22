@@ -34,6 +34,7 @@ A new content field is added in three places together: the page that shows it, t
 - `src/pages/Photos.jsx`, `src/pages/CoffeeMap.jsx`: the parts of the Photos and Coffee spreads that respond to a click. They change their own DOM and tell the engine with a `pagechange` event.
 - `src/book/world.js`: the world map's outline, generated (the script is in the archive, `map/make-world.py`)
 - `src/book/engine.js`: the book as an object (turning, piles). It works on the DOM that `Book.jsx` renders once; React must not re-render the leaves.
+- `src/book/leaf.js`: one leaf as a sheet with weight (bends, falls, lands); the engine moves it, the turner draws it
 - `src/book/turner.js`: the turning page as a WebGL sheet
 - `src/pages/Pad.jsx`, `src/book/pad.css`: the book on a phone (below 700 px), bound across the middle. `src/book/sheet.js` is its turning page as a WebGL sheet and `src/book/shot.js` photographs a page for it.
 - `src/book/nib.js`: the nib pointer, the ink and the pen-test slip

@@ -33,6 +33,8 @@
   --line: 36px;
   --turn: cubic-bezier(0.3, 0.1, 0.2, 1);
   --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --up: -2px;                  /* how far a thing made of paper lifts when it is pointed at, and how fast */
+  --lift: 180ms var(--settle);
 }
 
 * { box-sizing: border-box; }
