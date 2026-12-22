@@ -38,7 +38,8 @@ A new content field is added in three places together: the page that shows it, t
 - `src/pages/Pad.jsx`, `src/book/pad.css`: the book on a phone (below 700 px), bound across the middle. `src/book/sheet.js` is its turning page as a WebGL sheet and `src/book/shot.js` photographs a page for it.
 - `src/book/nib.js`: the nib pointer, the ink and the pen-test slip
 - `src/book/paper.css`, `book.css`, `paper.js`: paper, inks, the book's styles. The styles are put on the page only while a paper page is shown (`layPaper`).
-- `public/paper/`: font, paper scans, bookmark drawings, pointer artwork
+- `tools/handwriting/`: the owner's handwriting as it was traced, and `make-nibs.py`, which makes the fonts in `public/paper/` from it (the command is at its top). Never edit those fonts by hand.
+- `public/paper/`: fonts, paper scans, bookmark drawings, pointer artwork
 - The prototypes the book came from, the trial and concept pages (bookmarks, photos, coffee, About Me and Work, cover), the retired sidebar shell with its design page, and unused artwork are kept outside the repo, in `../portfolio-archive-2026-12-18/`.
 
 ## Rules

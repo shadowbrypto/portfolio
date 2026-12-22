@@ -384,7 +384,7 @@
   .writeback { position: relative; padding-top: 14px; }
   .writeback::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 0; border-top: 1.2px solid var(--black-light); opacity: 0.3; rotate: -0.25deg; }
   .writeback p { margin: 4px 0 0; font-size: 21px; line-height: 28px; }
-  .writeback .offer { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); font-weight: var(--nib-m); white-space: nowrap; }
+  .writeback .offer { display: flex; align-items: center; gap: 6px; color: var(--blue); font-weight: var(--nib-m); white-space: nowrap; }
   .writeback .offer svg { flex: none; }
   .writeback .links { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; margin-top: 10px; }
   .writeback .links span { display: inline-flex; align-items: center; gap: 6px; color: var(--black); }

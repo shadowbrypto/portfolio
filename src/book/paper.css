@@ -1,12 +1,12 @@
 /* Paper and ink for the book.
-   The typeface is a stand-in (Caveat, SIL OFL 1.1) until the owner's own hand is made into a font. */
+   The hand is the owner's own, one file for each nib (tools/handwriting/make-nibs.py makes them).
+   What it has no letter for (a dash, a plus, an accent) is lent by Caveat (SIL OFL 1.1). */
 
-@font-face {
-  font-family: "Hand";
-  src: url("/paper/caveat-latin-wght-normal.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-}
+@font-face { font-family: "Hand"; src: url("/paper/handwriting-ef.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Hand"; src: url("/paper/handwriting-f.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Hand"; src: url("/paper/handwriting-m.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Hand"; src: url("/paper/handwriting-b.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Hand lent"; src: url("/paper/caveat-lent.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 
 :root {
   /* Paper */
@@ -24,7 +24,7 @@
   --black-light: #4a4a4d;
   --black-pool: #141414;
 
-  /* Nibs, as font weights of the stand-in. The real fonts will be one file per nib. */
+  /* Nibs, as font weights: one file each. */
   --nib-ef: 400;
   --nib-f: 500;
   --nib-m: 600;
@@ -43,7 +43,7 @@ body {
   margin: 0;
   min-height: 100vh;
   color: var(--black);
-  font-family: "Hand", "Bradley Hand", cursive;
+  font-family: "Hand", "Hand lent", "Bradley Hand", cursive;
   font-size: 26px;
   line-height: var(--line);
   font-weight: var(--nib-f);
