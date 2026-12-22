@@ -202,10 +202,28 @@ export function SoFar() {
 // The pocket inside the back cover: a small kraft pocket glued to the card, with the CV in it as a small card of
 // which only the top edge shows. The whole pocket is the link; the card inside it is what moves. Without a CV there
 // is no pocket.
+// Under a finger nothing rests on the pocket, so the first touch draws the card up and the second keeps the copy;
+// a touch anywhere else lets it back down. The class is put on the element itself: React never draws a leaf twice.
+function drawCard(e) {
+  const el = e.currentTarget
+  if (el.classList.contains("up") || !window.matchMedia("(hover: none)").matches) return
+  e.preventDefault()
+  const tell = () => setTimeout(() => el.dispatchEvent(new CustomEvent("pagechange", { bubbles: true })), 560)
+  el.classList.add("up")
+  tell()
+  const away = (ev) => {
+    if (el.contains(ev.target)) return
+    document.removeEventListener("pointerdown", away, true)
+    el.classList.remove("up")
+    tell()
+  }
+  document.addEventListener("pointerdown", away, true)
+}
+
 export function Pocket() {
   if (!profile.cv) return null
   return (
-    <a className="pocket" href={cvUrl(profile.cv)} download={`${profile.name.trim().replace(/\s+/g, "-")}-CV.pdf`} aria-label="Curriculum vitae: keep a copy (PDF)">
+    <a className="pocket" onClick={drawCard} href={cvUrl(profile.cv)} download={`${profile.name.trim().replace(/\s+/g, "-")}-CV.pdf`} aria-label="Curriculum vitae: keep a copy (PDF)">
       <span className="cv"><b>CV</b><span><DownloadSimple weight="fill" size={13} aria-hidden="true" />keep a copy</span></span>
       <i aria-hidden="true" />
     </a>

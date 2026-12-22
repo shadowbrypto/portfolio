@@ -116,5 +116,3 @@ html, body { overscroll-behavior: none; }
 
 /* The pocket inside the back cover, in the middle of the wider page. */
 .pad .pocket { left: calc(50% - 62px); bottom: 110px; cursor: pointer; }
-/* No pointer rests on a phone: the card stands far enough out to be read as it is. */
-.pad .pocket .cv { translate: 0 -56px; }
