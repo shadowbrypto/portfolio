@@ -2,7 +2,7 @@
 
 The site is a book lying on a desk: the owner's own black softbook (Kunst & Papier, 16 × 20 cm). Visitors open it, turn its pages and jump by bookmark. Outside the book the pointer is a fountain pen nib that writes on the desk. This document is the one place the look is decided; if a rule is missing, write it here first.
 
-The earlier design (a sidebar shell brought over from Teamline) is retired. Its document is kept at `../portfolio-archive-2026-12-18/explorations/reference/DESIGN-teamline-shell.md`, and its components are still in `src/components/` but no visitor page uses them.
+The earlier design (a sidebar shell brought over from Teamline) is retired. Its document is kept at `../portfolio-archive-2026-12-18/explorations/reference/DESIGN-teamline-shell.md`, with its components in `old-shell/` there.
 
 ## Taste
 
