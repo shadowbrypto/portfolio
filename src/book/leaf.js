@@ -13,9 +13,9 @@ const DS = 1 / J
 export const STEP = 1 / 240        // one step of time
 const PI = Math.PI
 
-// Paper gives and floats; card is stiff, heavy and comes down with a small thud.
+// Paper gives and floats; card is stiff and heavy, and pushes the air out from under it as it comes down.
 const PAPER = { bend: 0.55, slack: 0.035, weight: 15, air: 2.6, gust: 2.1, skin: 0.35, cushion: 1.5, floor: 30000, thud: 160, spine: 0.012 }
-const CARD = { bend: 26, slack: 0.6, weight: 11, air: 0.5, gust: 0.16, skin: 0.1, cushion: 0.05, floor: 60000, thud: 260, spine: 0.02 }
+const CARD = { bend: 26, slack: 0.6, weight: 11, air: 0.5, gust: 0.16, skin: 0.1, cushion: 1.6, floor: 60000, thud: 260, spine: 0.02 }
 
 // How much each heading counts at each piece: the two nearest share it.
 const KNOT = new Uint8Array(J), PART = new Float64Array(J)
@@ -134,19 +134,24 @@ export function createLeaf({ card = false, over = false } = {}) {
 }
 
 // A hand that carries a leaf over by its outer edge (way 1: from the right-hand pile to the left, -1: back) and lets it
-// go once it is past the top and will come down by itself. It takes the edge from wherever it is, at whatever speed it
-// has, so a leaf can be sent on, or called back, at any moment. Held nearer the spine than the paper is long, the
-// paper bows. No two turns are quite alike.
+// go. It takes the edge from wherever it is, at whatever speed it has, so a leaf can be sent on, or called back, at any
+// moment. Held nearer the spine than the paper is long, the paper bows. No two turns are quite alike.
+// Paper it lets go of once it is past the top: that floats down by itself. A cover would drop like a board, so the hand
+// stays under it, goes slower and slower, and lays it down: it lets go a finger's breadth above what it comes to lie on.
 export function carry(leaf, way, { speed = 1 } = {}) {
   const some = (much) => 1 + (Math.random() - 0.5) * 2 * much
-  const card = leaf.card, cruise = (card ? 2.45 : 4.6) * speed * some(0.05), push = (card ? 6 : 17) * speed * some(0.08)
-  const bow = card ? 0.004 : 0.2 * some(0.14), go = PI * (card ? 0.56 : 0.63) * some(0.03)
+  const card = leaf.card, cruise = (card ? 2.9 : 4.6) * speed * some(0.05), push = (card ? 6 : 17) * speed * some(0.08)
+  const bow = card ? 0.004 : 0.2 * some(0.14), go = card ? PI * 0.985 : PI * 0.63 * some(0.03)
   let turn = Math.atan2(Math.max(0, leaf.tz), leaf.tx), r = Math.hypot(leaf.tx, leaf.tz)
   let v = (leaf.vz * Math.cos(turn) - leaf.vx * Math.sin(turn)) / Math.max(0.3, r)
   leaf.hand = { x: leaf.tx, z: leaf.tz, vx: leaf.vx, vz: leaf.vz, grip: card ? 1500 : 700 }
   return (h) => {
-    const dv = way * cruise - v
-    v += Math.sign(dv) * Math.min(Math.abs(dv), push * h)
+    // How fast it may still go and be nearly still when it lies down (card only).
+    const left = Math.max(0, way > 0 ? go - turn : turn - (PI - go)), most = card ? Math.min(cruise, speed * Math.sqrt(0.36 + 5.6 * left)) : cruise
+    const dv = way * most - v
+    // A cover flung over by a quick finger is caught: what it has too much of is gone in a twentieth of a second.
+    if (card && dv * way < 0) v += dv * (1 - Math.exp(-h / 0.05))
+    else v += Math.sign(dv) * Math.min(Math.abs(dv), push * h)
     turn += v * h
     if (way > 0 ? turn >= go : turn <= PI - go) { leaf.hand = null; return true }
     const at = Math.max(0, Math.min(PI, turn)), want = 0.985 - bow * Math.sin(at) ** 1.3

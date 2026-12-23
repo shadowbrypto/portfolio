@@ -21,7 +21,7 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
   const fit = book.parentElement
   const narrow = () => innerWidth < 900
   const card = (i) => leaves[i].classList.contains("cover")
-  let side = "right"               // on a narrow window one page shows at a time
+  let side = start > 1 && start < N ? "left" : "right"   // on a narrow window one page shows at a time
   const clamp = (x) => Math.min(1, Math.max(0, x))
   const ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t) }
 
@@ -201,7 +201,10 @@ export function mountBook(book, { start = 0, onTurn = () => {} } = {}) {
     side = "right"
     go(turned - 1)
   }
-  function openAt(target) { side = "right"; go(target) }
+  // On a narrow window a place opens at the page its heading is on: the left one, except for About Me, which faces
+  // the inside of the cover.
+  const headed = (target) => (target > 1 && target < N ? "left" : "right")
+  function openAt(target) { side = headed(target); go(target) }
 
   // Held down, an arrow under the book keeps the pages coming, a little faster as they go.
   let keeping = 0, kept = 0

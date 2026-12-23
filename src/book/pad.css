@@ -35,6 +35,12 @@ html, body { overscroll-behavior: none; }
 .pad-swell.upper { top: 466px; background: linear-gradient(to top, rgba(50, 38, 14, 0.12), rgba(50, 38, 14, 0.06) 28%, rgba(50, 38, 14, 0.02) 60%, transparent); }
 .pad .face.paper::after { display: none; }
 .pad .open-hint { bottom: 40px; }
+/* The binding is across the head of the cover here, so the band goes round a cut edge at both its ends, and both are tucked in
+   behind it; and it is larger, as the page is wider. Inside, the same distance from the binding, which is then at the foot. */
+.pad .band { --round: linear-gradient(to right, rgba(34, 21, 4, 0.4), rgba(255, 246, 222, 0) 3px, rgba(255, 246, 222, 0.34) 5.5px, transparent 13px, transparent calc(100% - 13px), rgba(255, 246, 222, 0.34) calc(100% - 5.5px), rgba(255, 246, 222, 0) calc(100% - 3px), rgba(34, 21, 4, 0.46)); top: 330px; height: 124px; }
+.pad .tuck { top: 146px; height: 124px; }
+.pad .band h1 { font-size: 54px; line-height: 58px; }
+.pad .band p { font-size: 27px; line-height: 32px; }
 .pad .foot { display: none; }
 
 /* The leaf in the air is drawn on one sheet of glass over the book (book/sheet.js). */
@@ -59,17 +65,15 @@ html, body { overscroll-behavior: none; }
 .pad-mark.turned .mark span, .pad-mark.turned .mark:hover span, .pad-mark.turned .mark:focus-visible span { filter: drop-shadow(1px -1px 2px rgba(40, 28, 8, 0.4)); }
 .pad-mark.turned .mark span:first-child i { inset: 0 0 12px 0; clip-path: var(--tri); }
 .pad-mark.turned .mark span:first-child::before { inset: -1px -1px 12px -1px; clip-path: var(--tri-line); }
-.pad-mark .mark:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.pad-mark .mark:focus-visible { outline-offset: 3px; }
 
 /* Coffee on a phone: the page is wider than it is on the desk and no taller, so the map keeps to a width that leaves
    room under it, and the stamps lie in two rows however many there are (never a third, which the binding would cut). */
-.pad .worldbox { max-width: 470px; margin: 2px auto 0; }
+.pad .worldbox { --clear: 60% 26%; max-width: 470px; margin: 2px auto 0; }
 /* The two buttons for looking closer lie in the empty sea at the map's foot, which leaves the map a line more. */
-.pad .zoom { position: relative; z-index: 4; height: 38px; margin: -42px 0 0; gap: 20px; pointer-events: none; }
-.pad .zoom button { pointer-events: auto; }
-.pad .zoom .all { height: 38px; line-height: 38px; font-size: 19px; opacity: 0.8; }
-.pad .ink { width: 38px; height: 38px; font-size: 34px; opacity: 0.75; }
-.pad .ink[disabled] { opacity: 0.25; }
+.pad .zoom { height: 38px; margin: -42px 0 0; gap: 20px; }
+.pad .zoom .all { height: 38px; line-height: 38px; font-size: 19px; }
+.pad .ink { width: 38px; height: 38px; font-size: 34px; }
 .pad .stamps.pile { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 59px); justify-content: center; margin-right: 0; }
 /* Filled a column at a time, so the odd ones are the upper row; the lower row starts a little further in. */
 .pad .stamps.pile .stamp:nth-child(n) { --row: 0px; }
@@ -123,7 +127,7 @@ html, body { overscroll-behavior: none; }
    padfit.js, is that in the book's own units). */
 .pad .pager { gap: 4px; font-size: 19px; }
 .pad .pager svg { width: 21px; height: 21px; }
-.pad .pager button { position: relative; opacity: 0.75; }
+.pad .pager button { position: relative; }
 .pad .slips a, .pad .label .link { position: relative; }
 .pad .pager button::after, .pad .slips a::after, .pad .ink span::after, .pad .inside-slip::after, .pad .label .link::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--tap, 60px) / var(--m, 1)); height: max(100%, var(--tap, 60px) / var(--m, 1)); translate: -50% -50%; }
 /* Two that stand side by side share the room between them. */

@@ -35,6 +35,7 @@
   --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --up: -2px;                  /* how far a thing made of paper lifts when it is pointed at, and how fast */
   --lift: 180ms var(--settle);
+  --rest: 0.8;                 /* a control in ink that is not pointed at (arrows, + and −): quiet, but plain to see */
 }
 
 * { box-sizing: border-box; }
@@ -105,7 +106,10 @@ a, button.link {
   text-decoration-thickness: 1.5px;
   text-underline-offset: 5px;
 }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 2px; }
+/* Where the keyboard is: a ring of the pen round whatever will be pressed, in the paper's white where it lies on the
+   black card. */
+:focus-visible { outline: 2.5px solid var(--focus, var(--blue)); outline-offset: 4px; border-radius: 7px 5px 8px 4px; }
+.card { --focus: var(--paper); }
 
 .ef { font-weight: var(--nib-ef); }
 @media (max-width: 640px) {

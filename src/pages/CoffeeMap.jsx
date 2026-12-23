@@ -38,6 +38,18 @@ coffees.forEach((c, i) => {
   town.coffees.push(i)
 })
 const townOf = (i) => TOWNS.findIndex((t) => t.coffees.includes(i))
+// Where most of the coffee is from, and how close the map must come for it to fill its place: the middle of all the
+// coffees (half lie either side of it, so one bought at the end of the world does not drag it there) and round it the
+// nearest four fifths of them. The first step closer goes there.
+const HOME = (() => {
+  const all = TOWNS.flatMap((t) => t.coffees.map(() => t.at))
+  if (!all.length) return { x: BOX.x + BOX.w / 2, y: BOX.y + BOX.h / 2, k: 1.9 }
+  const half = (axis) => all.map((p) => p[axis]).sort((a, b) => a - b)[all.length >> 1]
+  const m = [half(0), half(1)]
+  const near = all.sort((a, b) => Math.hypot(a[0] - m[0], a[1] - m[1]) - Math.hypot(b[0] - m[0], b[1] - m[1])).slice(0, Math.ceil(all.length * 0.8))
+  const [xs, ys] = [0, 1].map((axis) => near.map((p) => p[axis])).map((v) => [Math.min(...v), Math.max(...v)])
+  return { x: (xs[0] + xs[1]) / 2, y: (ys[0] + ys[1]) / 2, k: Math.max(1.9, Math.min(5, BOX.w / (xs[1] - xs[0] + 60), BOX.h / (ys[1] - ys[0] + 60))) }
+})()
 // What the beans say, where nothing was written.
 const VERDICT = ["", "Bad. Never again.", "Not for me.", "Fine. Nothing to write home about.", "Good. I would buy it again.", "Would buy it again tomorrow."]
 // Each stamp was stuck down by hand: none quite straight, none quite in line. The same every visit.
@@ -47,6 +59,14 @@ const lean = (i) => { const s = Math.sin((i + 1) * 12.9898) * 43758.5453; return
 function InkButton({ sign, label, className = "" }) {
   return <button type="button" className={`ink ${className}`} aria-label={label}><span aria-hidden="true">{sign}</span></button>
 }
+
+// How large the stamps on the desk are: as they are (59 wide with their edge, 52 from row to row) while three rows hold
+// them all, then only as much smaller as keeps the last row above the page's foot.
+const FIT = (() => {
+  let z = 1
+  while (z > 0.5 && (Math.ceil(coffees.length / Math.floor(426 / (59 * z))) * 52 + 25) * z > 182) z -= 0.02
+  return +z.toFixed(2)
+})()
 
 // The world drawn with the pen and a blue dot wherever coffee was bought; beneath it the coffees as stamps.
 // Pointing at a stamp or a dot writes the coffee on the facing page and lifts its stamp; a click keeps it there.
@@ -193,7 +213,8 @@ export default function CoffeeMap() {
     const twice = (e) => { if (e.target.closest("button, .dot")) return; const p = under(e.clientX, e.clientY); glide(k * 2.2, p.x, p.y) }
     const press = (e) => {
       const b = e.target.closest("button")
-      if (b === into) return glide(k * 1.9, cx, cy)
+      // From the whole world, closer means to where the coffee is; after that, to the middle of what is seen.
+      if (b === into) return k <= 1.01 ? glide(HOME.k, HOME.x, HOME.y) : glide(k * 1.9, cx, cy)
       if (b === out) return glide(k / 1.9, cx, cy)
       if (b === all) return glide(1, mid.x, mid.y)
       // A click that ends a drag of the map picks nothing. Only on the map: the stamps are never dragged, and a
@@ -267,7 +288,7 @@ export default function CoffeeMap() {
         <InkButton className="out" sign="−" label="Step back" />
         <button type="button" className="all ef" hidden>whole world</button>
       </div>
-      <div className={coffees.length > 14 ? "stamps many pile" : coffees.length > 7 ? "stamps many" : "stamps"}>
+      <div className={coffees.length > 14 ? "stamps many pile" : coffees.length > 7 ? "stamps many" : "stamps"} style={{ "--fit": FIT }}>
         {coffees.map((c, i) => (
           <button type="button" className="stamp" key={c.name + c.place} aria-label={`${c.name}${c.roaster ? `, by ${c.roaster}` : ""}, ${c.origin}, bought in ${c.place}`}
             style={{ "--lean": `${((lean(i) - 0.5) * 6.5).toFixed(1)}deg`, "--drop": `${((lean(i + 40) - 0.5) * 6).toFixed(1)}px`, "--tint": `${Math.round(lean(i + 80) * 5)}`, "--dx": `${((lean(i + 120) - 0.5) * 13).toFixed(1)}px` }}>

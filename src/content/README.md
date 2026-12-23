@@ -34,8 +34,10 @@ itself. Keep such pictures to about that size or run them through the admin page
 
 ### profile.json
 
-- `name`: on the cover's label and in the browser tab. `short`: as the greeting says it.
-- `headline`: the first sentence of About Me. `city`: where you are.
+- `name`: on the cover's band and in the browser tab. `cover`: a few words under it on the band (optional). `short`: as the
+  greeting says it.
+- `headline`: the first sentence of About Me. `about`: a little more about you, under it, two lines or about 75 letters (optional).
+  `city`: where you are.
 - `photo`: your photograph, in `public/about/` (optional). `caption`: the words under it (optional).
 - `cv`: your CV, a PDF in `public/about/` (optional). With one, a kraft pocket is glued inside the back cover with the CV in it;
   a click on it downloads the file. Without one the back cover is plain card. The admin page takes a PDF of up to 4 MB.
@@ -50,7 +52,8 @@ itself. Keep such pictures to about that size or run them through the admin page
 ### work.json
 
 - `jobs` (left page, newest first, up to four fit): `from`, `to` (a year, or `"now"`), `role`, `at` (the company),
-  `where` (optional), `what` (a sentence or two), `href` (the company's website, optional).
+  `where` (optional; a town is ringed on the page, "Remote" is only written), `what` (a sentence or two; `*stars*` put the
+  few words that matter in black), `href` (the company's website, optional).
 - `projects` (right page, up to four fit): `title`, `summary`, `year`, `href` (optional; `"/"` reloads this site),
   `site` (the address as written on the slip, optional), `shot` (a screenshot in `public/work/`, optional).
 

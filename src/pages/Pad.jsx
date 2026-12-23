@@ -4,9 +4,10 @@ import paperCss from "../book/paper.css?inline"
 import bookCss from "../book/book.css?inline"
 import padCss from "../book/pad.css?inline"
 import { layPaper, takeUpPen } from "../book/paper"
+import { PLACES, placeOf, titleOf, turnedAt } from "../book/places"
 import { profile } from "../content"
 import { Inside, Pocket, SoFar } from "./Book"
-import { AboutPage, CoffeeNotePage, CoffeePage, CoverPage, JobsPage, PhotoPage, PrintsPage, SidePage } from "./Pages"
+import { AboutPage, CoffeeNotePage, CoffeePage, CoverPage, JobsPage, PhotoPage, PrintsPage, SidePage, Tucks } from "./Pages"
 import { mountPad } from "../book/pad"
 
 // The book on a phone: the same book, turned a quarter so it is bound across the middle of the screen. What is the
@@ -16,8 +17,8 @@ import { mountPad } from "../book/pad"
 //
 // This is what is on the pages. book/pad.js lays them, and turns them.
 const LEAVES = [
-  { card: true, recto: <CoverPage hint="swipe up to open" />, verso: <Inside /> },
-  { recto: <AboutPage marks="foot" />, verso: <JobsPage /> },
+  { card: true, recto: <CoverPage hint="swipe up to open" />, verso: <><Tucks at={["left", "right"]} /><Inside /></> },
+  { recto: <AboutPage />, verso: <JobsPage /> },
   { recto: <SidePage />, verso: <PhotoPage /> },
   { recto: <PrintsPage />, verso: <CoffeePage /> },
   // As on the desk: a blank opening after the last section, then the last page, then the back cover, which shuts.
@@ -25,10 +26,8 @@ const LEAVES = [
   { recto: null, verso: <SoFar /> },
   { card: true, recto: <Pocket />, verso: <div className="label paper"><p className="ef">the end, for now</p><p><button type="button" className="link" data-again="">open it again</button></p></div> },
 ]
-// How many leaves are turned when each section lies open, and the address and name of each opening.
-const MARKS = [{ at: 1, label: "About Me", art: "rings" }, { at: 2, label: "Work", art: "petals" }, { at: 3, label: "Photos", art: "cells" }, { at: 4, label: "Coffee", art: "steps" }]
-const PATHS = ["/", "/about", "/work", "/photos", "/coffee", "/coffee", "/coffee", "/coffee"]
-const NAMES = ["", "About Me", "Work", "Photos", "Coffee", "", "The last page", ""]
+// How many leaves are turned when each section lies open, its name, and the drawing its bookmark wears.
+const MARKS = ["rings", "petals", "cells", "steps"].map((art, k) => ({ at: k + 1, label: PLACES[k + 1].name, art }))
 
 // The pages are rendered once; after that the book moves them itself and React leaves them alone.
 const Pages = memo(function Pages() {
@@ -73,11 +72,13 @@ export default function Pad() {
     api.current = mountPad(el, pad.current, {
       count: LEAVES.length, card: (i) => !!LEAVES[i].card,
       // The address names the opening the book starts at.
-      start: Math.max(0, PATHS.indexOf(path.current)),
+      start: turnedAt(path.current),
       onPlain: () => setPlain(true),
       onTurn: (turned) => {
-        document.title = turned === 0 || !NAMES[turned] ? profile.name : `${NAMES[turned]} · ${profile.name}`
-        if (PATHS[turned] !== path.current) { path.current = PATHS[turned]; nav.current(PATHS[turned]) }
+        document.title = titleOf(turned, profile.name)
+        const to = placeOf(turned).path
+        // An address typed another way becomes the real one; it is not a step to go back to.
+        if (to !== path.current) { const same = turnedAt(path.current) === turned; path.current = to; nav.current(to, { replace: same }) }
       },
     })
     if (import.meta.env.DEV) window.__pad = api.current
@@ -92,8 +93,7 @@ export default function Pad() {
 
   // The address changed some other way (back, forward, a slip inside the cover): open the book there.
   useEffect(() => {
-    const t = PATHS.indexOf(pathname)
-    if (t >= 0 && api.current && PATHS[api.current.turned()] !== pathname) api.current.go(t)
+    if (api.current && placeOf(api.current.turned()).path !== pathname) api.current.go(turnedAt(pathname))
   }, [pathname])
 
   return (

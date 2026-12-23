@@ -6,41 +6,32 @@ import bookCss from "../book/book.css?inline"
 import { layPaper, still, takeUpPen } from "../book/paper"
 import { mountBook } from "../book/engine"
 import { loops } from "../book/nib"
+import { PLACES, placeOf, titleOf, turnedAt } from "../book/places"
 import { bagUrl, coffees, cvUrl, jobs, linkHref, orFull, smallBagUrl, photoUrl, photos, portraitUrl, profile, projects, shotUrl } from "../content"
 import CoffeeMap, { CoffeeNote } from "./CoffeeMap"
 import { PhotoPrint, PhotoSheet } from "./Photos"
 import { takeUp } from "./lift"
-import { Doodle } from "./Pages"
+import { CoverPage, Doodle, Tucks, Where, whole } from "./Pages"
 
 /*
-  The site is a book lying on a desk. Each address is a spread: the cover, then one per bookmark.
+  The site is a book lying on a desk. Each address is a spread: the cover, one per bookmark, the last page (places.js).
   The markup below is the book's leaves, written once; engine.js turns them.
 */
-const SPREADS = [
-  { path: "/", name: "closed" },
-  { path: "/about", name: "About Me", mark: "About Me" },
-  { path: "/work", name: "Work", mark: "Work" },
-  { path: "/photos", name: "Photos", mark: "Photos" },
-  { path: "/coffee", name: "Coffee", mark: "Coffee" },
-]
-const AFTER = ["blank pages", "the last page", "closed"]
-const spreadOf = (turned) => SPREADS[Math.min(turned, SPREADS.length - 1)]
-const turnedOf = (pathname) => Math.max(0, SPREADS.findIndex((s) => s.path === pathname.replace(/(.)\/$/, "$1")))
-
 // The sign each link is shown with, picked by a word in its label (Phosphor, fill).
 const WAYS = [["mail", EnvelopeSimple], ["github", GithubLogo], ["linkedin", LinkedinLogo], ["instagram", InstagramLogo], ["twitter", XLogo], ["x.com", XLogo]]
 // Each bookmark wears one of the four drawings my sister made.
 const MARK_ART = { "About Me": "rings", Work: "petals", Photos: "cells", Coffee: "steps" }
 
-// The book is dropped onto the desk once, when the visit begins. When the page was reloaded only because the
-// content changed (see main.jsx), it is not dropped again: it lies open where it was.
+// The book is dropped onto the desk once, when the visit begins at its cover. A visit that begins at a page (a shared
+// link, a reload) finds it lying open there. When the page was reloaded only because the content changed (see
+// main.jsx), it is not dropped again either.
 let landed = sessionStorage.getItem("book-keep") === "1"
 sessionStorage.removeItem("book-keep")
 
 const today = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date())
 
 function Mark({ at, spread }) {
-  const side = <span><i></i><b>{spread.mark}</b></span>
+  const side = <span><i></i><b>{spread.name}</b></span>
   return (
     <button className="mark" style={{ "--at": `${at}px` }} data-name={spread.name} data-art={MARK_ART[spread.name]} aria-label={`Open at ${spread.name}`}>
       {side}{side}
@@ -56,9 +47,9 @@ function Job({ job }) {
       <p className="role">{job.role}</p>
       <p className="at fact">
         {job.href ? <a className="link" href={job.href} target="_blank" rel="noopener noreferrer">{job.at}</a> : job.at}
-        {job.where && <span className="ef"><MapPin weight="fill" size={14} aria-hidden="true" /><span className="ringed">{job.where}</span></span>}
+        {job.where && <Where>{job.where}</Where>}
       </p>
-      <p className="what">{job.what}</p>
+      <p className="what">{inked(job.what)}</p>
     </li>
   )
 }
@@ -158,7 +149,7 @@ function tryNib(e) {
   const step = (now) => { const part = still ? 1 : Math.min(1, (now - from) / 700); loops(cv, width * 1.5, ink, part, false, turns); if (part < 1 && cv.dataset.nib === el.dataset.nib) requestAnimationFrame(step) }
   requestAnimationFrame(step)
 }
-const inked = (text) => String(text).split("*").map((part, i) => (i % 2 ? (NIBS[part] ? <span className={`fact nibw ${NIBS[part]}`} key={i} tabIndex={0} data-still="" data-nib={part} onPointerEnter={tryNib} onFocus={tryNib} onClick={tryNib}>{part}</span> : <span className="fact" key={i}>{part}</span>) : part))
+const inked = (text) => whole(text).split("*").map((part, i) => (i % 2 ? (NIBS[part] ? <span className={`fact nibw ${NIBS[part]}`} key={i} tabIndex={0} data-still="" data-nib={part} onPointerEnter={tryNib} onFocus={tryNib} onClick={tryNib}>{part}</span> : <span className="fact" key={i}>{part}</span>) : part))
 // The bookmarks entry shows the four drawings at their real size. One pressed is taken up to be seen large, as a print is.
 const ARTS = ["rings", "petals", "cells", "steps"]
 const lookAt = (e) => takeUp(e.currentTarget.querySelector(".pcard"), e.currentTarget, 760)
@@ -232,15 +223,13 @@ const Leaves = memo(function Leaves() {
     <>
       <section className="leaf cover">
         <div className="face recto card">
-          {/* The cover is plain black card: nothing is stuck to it. The page still has its heading, for a reader that is read to. */}
-          <h1 className="unseen">{profile.name}</h1>
-          <p className="open-hint ef">open it</p>
+          <CoverPage />
         </div>
-        <div className="face verso card"><Inside /></div>
+        <div className="face verso card"><Tucks at={["left"]} /><Inside /></div>
       </section>
 
       <section className="leaf">
-        <Mark at={284} spread={SPREADS[1]} />
+        <Mark at={284} spread={PLACES[1]} />
         <div className="face recto paper">
           <p className="date ef">{profile.city}, {today}</p>
           {/* The portrait taped in beside the greeting; where else to find me, a torn slip each, along the foot. */}
@@ -254,7 +243,7 @@ const Leaves = memo(function Leaves() {
             </div>
           </div>
           <p className="gap">{profile.headline} This is the book I keep both in.</p>
-          <p className="gap">The slips at the top mark the places. Or just turn the page.</p>
+          {profile.about && <p className="gap">{profile.about}</p>}
           {profile.links.length > 0 && (
             <p className="slips">
               {profile.links.map((link, k) => {
@@ -278,7 +267,7 @@ const Leaves = memo(function Leaves() {
       </section>
 
       <section className="leaf">
-        <Mark at={196} spread={SPREADS[2]} />
+        <Mark at={196} spread={PLACES[2]} />
         <div className="face recto paper">
           <h3 className="onside">On the side</h3>
           <div className="clips">{projects.slice(0, 4).map((item, k) => <Clip key={item.title} item={item} k={k} />)}</div>
@@ -292,7 +281,7 @@ const Leaves = memo(function Leaves() {
       </section>
 
       <section className="leaf">
-        <Mark at={108} spread={SPREADS[3]} />
+        <Mark at={108} spread={PLACES[3]} />
         <div className="face recto paper">
           <PhotoSheet />
           <p className="foot ef">5</p>
@@ -306,7 +295,7 @@ const Leaves = memo(function Leaves() {
       </section>
 
       <section className="leaf">
-        <Mark at={20} spread={SPREADS[4]} />
+        <Mark at={20} spread={PLACES[4]} />
         <div className="face recto paper">
           <CoffeeNote />
           <div className="writeback">
@@ -349,10 +338,10 @@ export default function Book() {
   path.current = pathname
   const go = useRef(navigate)
   go.current = navigate
-  const [turned, setTurned] = useState(() => turnedOf(pathname))
+  const [turned, setTurned] = useState(() => turnedAt(pathname))
   const [count, setCount] = useState(7)
-  const [drop, setDrop] = useState(() => !still && !landed)
-  // It always falls closed, and lies closed once it has landed.
+  const [drop, setDrop] = useState(() => !still && !landed && turnedAt(pathname) === 0)
+  // It falls closed, and lies closed once it has landed.
   const falling = useRef(drop)
 
   useLayoutEffect(() => layPaper(paperCss, bookCss), [])
@@ -360,14 +349,16 @@ export default function Book() {
   useEffect(() => {
     takeUpPen()
     const made = mountBook(bookRef.current, {
-      start: falling.current ? 0 : turnedOf(path.current),
+      start: turnedAt(path.current),
       onTurn(now) {
         setTurned(now)
-        const to = spreadOf(now).path
-        if (!falling.current && to !== path.current) go.current(to)
+        const to = placeOf(now).path
+        // An address typed another way, or one that is nowhere in the book, becomes the real one; it is not a step to go back to.
+        if (to !== path.current) { const same = turnedAt(path.current) === now; path.current = to; go.current(to, { replace: same }) }
       },
     })
     engine.current = made
+    landed = landed || !falling.current
     setCount(made.count)
     if (import.meta.env.DEV) window.__book = made
     return () => {
@@ -379,15 +370,12 @@ export default function Book() {
   // The address changed some other way (back, forward, a link): open the book there.
   useEffect(() => {
     const made = engine.current
-    if (made && !falling.current && spreadOf(made.turned()).path !== pathname) made.open(turnedOf(pathname))
+    if (made && !falling.current && placeOf(made.turned()).path !== pathname) made.open(turnedAt(pathname))
   }, [pathname])
 
-  useEffect(() => {
-    const name = spreadOf(turned).name
-    document.title = turned === 0 || turned >= SPREADS.length ? profile.name : `${name} · ${profile.name}`
-  }, [turned])
+  useEffect(() => { document.title = titleOf(turned, profile.name) }, [turned])
 
-  const where = turned < SPREADS.length ? SPREADS[turned].name : AFTER[Math.min(turned - SPREADS.length, AFTER.length - 1)]
+  const where = placeOf(turned).said || placeOf(turned).name
   return (
     <>
       <main className="desk">
@@ -403,8 +391,6 @@ export default function Book() {
               landed = true
               falling.current = false
               setDrop(false)
-              // It lands closed and stays closed, whatever address it was asked for: opening it is the visitor's to do.
-              if (path.current !== "/") go.current("/", { replace: true })
             }}
           >
             <div className="cast left" id="castl"></div>

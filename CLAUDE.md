@@ -30,7 +30,8 @@ A new content field is added in three places together: the page that shows it, t
 
 - `src/App.jsx`: routes. Every address is the book, except `/admin`.
 - `netlify.toml`: how the host builds and serves the site (every address answers with the app).
-- `src/pages/Book.jsx`: the book's leaves and the addresses (`/`, `/about`, `/work`, `/photos`, `/coffee`)
+- `src/pages/Book.jsx`: the book's leaves and the addresses (`/`, `/about`, `/work`, `/photos`, `/coffee`, `/last-page`)
+- `src/book/places.js`: every opening's name and address, for the book on the desk and on a phone
 - `src/pages/Photos.jsx`, `src/pages/CoffeeMap.jsx`: the parts of the Photos and Coffee spreads that respond to a click. They change their own DOM and tell the engine with a `pagechange` event.
 - `src/book/world.js`: the world map's outline, generated (the script is in the archive, `map/make-world.py`)
 - `src/book/engine.js`: the book on the desk as an object (piles, the hand). It works on the DOM that `Book.jsx` renders once; React must not re-render the leaves.

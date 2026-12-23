@@ -522,7 +522,8 @@ export function startCursor() {
     .pentest .wipe { max-height: 0; opacity: 0; overflow: hidden; transition: max-height 320ms var(--settle), opacity 220ms; }
     .pentest:hover .wipe, .pentest:focus-within .wipe, .pentest.open .wipe { max-height: 40px; opacity: 1; margin-top: 6px; }
     .pentest .wipe button { display: block; width: auto; margin: 0 auto; padding: 2px 10px; text-align: center; color: var(--black-light); transition: color 160ms; }
-    .pentest .wipe button:hover, .pentest .wipe button:focus-visible { color: var(--black); text-decoration: underline; text-underline-offset: 4px; outline: none; }
+    .pentest .wipe button:hover, .pentest .wipe button:focus-visible { color: var(--black); text-decoration: underline; text-underline-offset: 4px; }
+    .pentest .wipe button:focus-visible { outline-offset: -1px; text-decoration: none; }
     /* On a phone the slip lies at the top of the desk, smaller, and opens when it is tapped. */
     @media (max-width: 899px) { .pentest { right: 8px; top: 8px; scale: 0.7; } .pentest:hover, .pentest:focus-within { translate: none; } }
     /* A torn note at the top left of the desk says the desk can be written on. It is only a note: the pen writes

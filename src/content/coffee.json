@@ -11,11 +11,12 @@
       48.86
     ],
     "photo": "img-2682.jpg",
-    "roaster": "People's Possession"
+    "roaster": "People Possession",
+    "note": "“Exhilarates brain. Use creatively,” says the can."
   },
   {
     "name": "The Mark of the Beast",
-    "roaster": "People's Possession",
+    "roaster": "People Possession",
     "origin": "Yunnan, China",
     "roast": "light",
     "brew": "filter",
@@ -29,8 +30,8 @@
   },
   {
     "name": "Wild Watermelon Experience",
-    "roaster": "People's Possession",
-    "origin": "dunno",
+    "roaster": "People Possession",
+    "origin": "a blend",
     "roast": "light",
     "brew": "filter",
     "rating": 5,
@@ -39,22 +40,23 @@
       2.35,
       48.86
     ],
-    "photo": "img-2681.jpg"
+    "photo": "img-2681.jpg",
+    "note": "Watermelon candy, yellow melon and guava, says the can."
   },
   {
-    "name": "Kolumbien- La Palestina",
+    "name": "La Palestina",
     "roaster": "Schvarz",
-    "origin": "Palestine",
+    "origin": "Colombia",
     "roast": "light",
     "brew": "filter",
     "rating": 4,
-    "place": "Dusseldorf",
+    "place": "Düsseldorf",
     "at": [
       6.78,
       51.22
     ],
     "photo": "img-2683.jpg",
-    "note": "Reliable coffee. My go to choice"
+    "note": "Reliable coffee. My go-to choice."
   },
   {
     "name": "Jiggly Berry",
@@ -68,7 +70,8 @@
       4.91,
       52.35
     ],
-    "photo": "img-2679.jpg"
+    "photo": "img-2679.jpg",
+    "note": "Sweet cherries and purple grapes, says the box."
   },
   {
     "name": "Neon Milk",
@@ -82,7 +85,8 @@
       4.91,
       52.35
     ],
-    "photo": "img-2678.jpg"
+    "photo": "img-2678.jpg",
+    "note": "Strawberry milkshake and hibiscus, says the box."
   },
   {
     "name": "Guava Banana",
@@ -96,7 +100,8 @@
       14.42,
       50.09
     ],
-    "photo": "img-2677.jpg"
+    "photo": "img-2677.jpg",
+    "note": "Guava, tamarind and raspberry, says the box."
   },
   {
     "name": "Kello Siko",
@@ -110,7 +115,8 @@
       14.42,
       50.09
     ],
-    "photo": "img-2676.jpg"
+    "photo": "img-2676.jpg",
+    "note": "Apricot and wild strawberry, says the box."
   },
   {
     "name": "Burtukaana",
@@ -125,24 +131,25 @@
       48.13
     ],
     "photo": "img-2675.jpg",
-    "note": "Best ever coffee"
+    "note": "Best coffee ever."
   },
   {
     "name": "Solidaridad",
     "roaster": "Supremo",
     "origin": "Nicaragua",
     "roast": "medium",
-    "brew": "Omniroast",
+    "brew": "omniroast",
     "rating": 4,
     "place": "Munich",
     "at": [
       11.57,
       48.13
     ],
-    "photo": "img-2673.jpg"
+    "photo": "img-2673.jpg",
+    "note": "A Cup of Excellence winner, says the bag."
   },
   {
-    "name": "Competicion",
+    "name": "Competición",
     "roaster": "Nomad",
     "origin": "Colombia",
     "roast": "light",
@@ -153,7 +160,8 @@
       2.18,
       41.39
     ],
-    "photo": "img-2672.jpg"
+    "photo": "img-2672.jpg",
+    "note": "Cacao nibs, lychee and pineapple, says the bag."
   },
   {
     "name": "F.BU.GAH",
@@ -167,21 +175,23 @@
       2.18,
       41.39
     ],
-    "photo": "img-2666.jpg"
+    "photo": "img-2666.jpg",
+    "note": "Mandarin and roast pineapple, says the bag."
   },
   {
     "name": "Pura Vida",
     "roaster": "Supremo",
     "origin": "Costa Rica",
     "roast": "medium",
-    "brew": "Omniroast",
+    "brew": "omniroast",
     "rating": 3,
     "place": "Munich",
     "at": [
       11.57,
       48.13
     ],
-    "photo": "img-2671.jpg"
+    "photo": "img-2671.jpg",
+    "note": "Forest honey, vanilla and plum, says the bag."
   },
   {
     "name": "Cyiya",
@@ -195,7 +205,8 @@
       17.12,
       48.15
     ],
-    "photo": "img-2670.jpg"
+    "photo": "img-2670.jpg",
+    "note": "Pineapple, hibiscus and black tea, says the bag."
   },
   {
     "name": "Bach",
@@ -210,14 +221,14 @@
       48.15
     ],
     "photo": "img-2668.jpg",
-    "note": "Most funkiest coffe I have ever tasted"
+    "note": "The funkiest coffee I have ever tasted."
   },
   {
     "name": "Icebound",
-    "roaster": "Svalbard brennerei",
+    "roaster": "Svalbard Brenneri",
     "origin": "Nicaragua",
     "roast": "medium",
-    "brew": "Omniroast",
+    "brew": "omniroast",
     "rating": 3,
     "place": "Longyearbyen",
     "at": [
@@ -225,10 +236,10 @@
       78.22
     ],
     "photo": "img-0706.jpg",
-    "note": "Northern most roastery in the world"
+    "note": "From the northernmost roastery in the world."
   },
   {
-    "name": "Shoondisha",
+    "name": "Shoondhisa",
     "roaster": "The Miners",
     "origin": "Ethiopia",
     "roast": "light",
@@ -239,6 +250,7 @@
       14.42,
       50.09
     ],
-    "photo": "img-2684.jpg"
+    "photo": "img-2684.jpg",
+    "note": "Mangosteen, lemon balm and strawberry, says the box."
   }
 ]

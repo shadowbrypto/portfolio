@@ -21,18 +21,20 @@ export const Doodle = {
   coffee: <span className="doodle beans" aria-hidden="true"><CoffeeBean weight="duotone" size={26} /><CoffeeBean weight="duotone" size={26} /><CoffeeBean weight="duotone" size={26} /></span>,
 }
 
-// The cover is plain black card: nothing is stuck to it. The page still has its heading, for a reader that is read to.
+// The front cover: the band round it, with my name on it. Its ends are folded in over the edges of the cover that are cut:
+// the outer one on the desk, both on a phone, where the book is bound across.
+export const Tucks = ({ at }) => at.map((side) => <span className={`tuck ${side}`} aria-hidden="true" key={side} />)
 export function CoverPage({ hint = "open it" }) {
   return (
     <>
-      <h1 className="unseen">{profile.name}</h1>
+      <div className="band"><h1>{profile.name}</h1>{profile.cover && <p>{profile.cover}</p>}</div>
       <p className="open-hint ef">{hint}</p>
     </>
   )
 }
 
 // The portrait taped in beside the greeting; where else to find me, a torn slip each, along the foot.
-export function AboutPage({ marks = "top" }) {
+export function AboutPage() {
   return (
     <>
       <p className="date ef">{profile.city}, {today}</p>
@@ -46,7 +48,7 @@ export function AboutPage({ marks = "top" }) {
         </div>
       </div>
       <p className="gap">{profile.headline} This is the book I keep both in.</p>
-      <p className="gap">The slips at the {marks} mark the places. Or just turn the page.</p>
+      {profile.about && <p className="gap">{profile.about}</p>}
       {profile.links.length > 0 && (
         <p className="slips">
           {profile.links.map((link, k) => {
@@ -64,6 +66,15 @@ export function AboutPage({ marks = "top" }) {
   )
 }
 
+// Where a job was: a town after a pin, ringed with the pen. Work done from anywhere has no town to mark.
+export const Where = ({ children }) => /^remote$/i.test(children.trim())
+  ? <span className="ef">{children}</span>
+  : <span className="ef"><MapPin weight="fill" size={14} aria-hidden="true" /><span className="ringed">{children}</span></span>
+// A word with a hyphen in it is kept on one line: the mark put after the hyphen is unseen and holds the two halves together.
+export const whole = (text) => String(text).replace(/(\w)-(?=\w)/g, "$1-\u2060")
+// In what is said about a job, *stars* put the words that matter in the other ink.
+const inked = (text) => whole(text).split("*").map((part, i) => (i % 2 ? <span className="fact" key={i}>{part}</span> : part))
+
 // One place worked at, on the line of years down the page.
 function Job({ job }) {
   return (
@@ -72,9 +83,9 @@ function Job({ job }) {
       <p className="role">{job.role}</p>
       <p className="at fact">
         {job.href ? <a className="link" href={job.href} target="_blank" rel="noopener noreferrer">{job.at}</a> : job.at}
-        {job.where && <span className="ef"><MapPin weight="fill" size={14} aria-hidden="true" /><span className="ringed">{job.where}</span></span>}
+        {job.where && <Where>{job.where}</Where>}
       </p>
-      <p className="what">{job.what}</p>
+      <p className="what">{inked(job.what)}</p>
     </li>
   )
 }
