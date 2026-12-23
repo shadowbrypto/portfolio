@@ -39,7 +39,7 @@ html, body { overscroll-behavior: none; }
    behind it; and it is larger, as the page is wider. Inside, the same distance from the binding, which is then at the foot. */
 .pad .band { --round: linear-gradient(to right, rgba(34, 21, 4, 0.4), rgba(255, 246, 222, 0) 3px, rgba(255, 246, 222, 0.34) 5.5px, transparent 13px, transparent calc(100% - 13px), rgba(255, 246, 222, 0.34) calc(100% - 5.5px), rgba(255, 246, 222, 0) calc(100% - 3px), rgba(34, 21, 4, 0.46)); top: 330px; height: 124px; }
 .pad .tuck { top: 146px; height: 124px; }
-.pad .band h1 { font-size: 54px; line-height: 58px; }
+.pad .band h1 { font-size: 54px; line-height: 66px; }
 .pad .band p { font-size: 27px; line-height: 32px; }
 .pad .foot { display: none; }
 
