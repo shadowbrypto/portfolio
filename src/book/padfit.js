@@ -45,7 +45,7 @@ export function createFit(el, host) {
     // The sheet of prints fills its page: the prints are as large as still leaves every row on it, clear of the
     // bookmark's fold.
     if (sheet) { me.tz = largest(1.5, 0.6, (z) => el.style.setProperty("--tz", z.toFixed(2)), () => sheet.getBoundingClientRect().height * (own ? me.m : 1) <= box.height * 0.83); return }
-    const parts = [...page.querySelectorAll("*")].filter((part) => !part.closest(".full, .tape, svg, [hidden]"))
+    const parts = [...page.querySelectorAll("*")].filter((part) => !part.closest(".tape, svg, [hidden]"))
     const slips = page.querySelector(".slips"), mark = page.dataset.recto && el.querySelector(`.pad-mark[data-at="${page.dataset.recto}"]`)
     const fold = mark && { ...((r) => ({ left: r.left, right: r.right }))(mark.getBoundingClientRect()), top: box.bottom - box.height * 0.07 }
     const things = parts.filter((part) => !part.firstElementChild || part.matches(".lie"))

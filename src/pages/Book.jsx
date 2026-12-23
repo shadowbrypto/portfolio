@@ -9,6 +9,7 @@ import { loops } from "../book/nib"
 import { bagUrl, coffees, cvUrl, jobs, linkHref, orFull, smallBagUrl, photoUrl, photos, portraitUrl, profile, projects, shotUrl } from "../content"
 import CoffeeMap, { CoffeeNote } from "./CoffeeMap"
 import { PhotoPrint, PhotoSheet } from "./Photos"
+import { takeUp } from "./lift"
 import { Doodle } from "./Pages"
 
 /*
@@ -158,20 +159,12 @@ function tryNib(e) {
   requestAnimationFrame(step)
 }
 const inked = (text) => String(text).split("*").map((part, i) => (i % 2 ? (NIBS[part] ? <span className={`fact nibw ${NIBS[part]}`} key={i} tabIndex={0} data-still="" data-nib={part} onPointerEnter={tryNib} onFocus={tryNib} onClick={tryNib}>{part}</span> : <span className="fact" key={i}>{part}</span>) : part))
-// The bookmarks entry shows the four drawings at their real size. One pressed is laid out large under the row;
-// pressed again, or another chosen, it goes back. The page changes its own DOM and tells the book.
+// The bookmarks entry shows the four drawings at their real size. One pressed is taken up to be seen large, as a print is.
 const ARTS = ["rings", "petals", "cells", "steps"]
-function pickArt(e) {
-  const box = e.currentTarget.closest(".marks4"), was = box.dataset.open, art = e.currentTarget.dataset.art
-  if (was === art) delete box.dataset.open
-  else { box.dataset.open = art; box.querySelector(".full").src = `/paper/bookmark-${art}.webp` }
-  box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.art === box.dataset.open)))
-  setTimeout(() => box.dispatchEvent(new CustomEvent("pagechange", { bubbles: true })), 420)
-}
+const lookAt = (e) => takeUp(e.currentTarget.querySelector(".pcard"), e.currentTarget, 760)
 const extra = (title) => (/bookmark/i.test(title) ? (
   <span className="marks4">
-    {ARTS.map((a) => <button key={a} type="button" data-art={a} aria-pressed="false" aria-label={`Look at the ${a} drawing`} onClick={pickArt}><img src={`/paper/bookmark-${a}.webp`} alt="" draggable="false" /></button>)}
-    <img className="full" alt="" draggable="false" />
+    {ARTS.map((a) => <button key={a} type="button" aria-label={`Look at the ${a} drawing`} onClick={lookAt}><span className="pcard bare"><img src={`/paper/bookmark-${a}.webp`} alt={`The ${a} drawing`} draggable="false" /></span></button>)}
   </span>
 ) : /coffee/i.test(title) ? (
   // A few of the real stamps: the best-liked coffees, as they are on the Coffee page.
@@ -202,22 +195,26 @@ export function SoFar() {
 // The pocket inside the back cover: a small kraft pocket glued to the card, with the CV in it as a small card of
 // which only the top edge shows. The whole pocket is the link; the card inside it is what moves. Without a CV there
 // is no pocket.
-// Under a finger nothing rests on the pocket, so the first touch draws the card up and the second keeps the copy;
-// a touch anywhere else lets it back down. The class is put on the element itself: React never draws a leaf twice.
+// Under a finger nothing rests on the pocket, so the first touch draws the card up and the second keeps the copy,
+// after which it goes back; a touch anywhere else lets it back down too. The class is put on the element itself:
+// React never draws a leaf twice.
+let putBack = null
 function drawCard(e) {
   const el = e.currentTarget
-  if (el.classList.contains("up") || !window.matchMedia("(hover: none)").matches) return
+  if (!window.matchMedia("(hover: none)").matches) return
+  if (el.classList.contains("up")) { setTimeout(putBack, 900); return }
   e.preventDefault()
-  const tell = () => setTimeout(() => el.dispatchEvent(new CustomEvent("pagechange", { bubbles: true })), 560)
-  el.classList.add("up")
-  tell()
-  const away = (ev) => {
-    if (el.contains(ev.target)) return
+  const tell = () => setTimeout(() => el.dispatchEvent(new CustomEvent("pagechange", { bubbles: true })), 460)
+  const away = (ev) => { if (!el.contains(ev.target)) back() }
+  const back = putBack = () => {
+    if (!el.classList.contains("up")) return
     document.removeEventListener("pointerdown", away, true)
     el.classList.remove("up")
     tell()
   }
   document.addEventListener("pointerdown", away, true)
+  el.classList.add("up")
+  tell()
 }
 
 export function Pocket() {

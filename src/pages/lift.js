@@ -1,6 +1,8 @@
 // A print taken up off the page and held to the eye: it rises from where it lies to as large as the window allows,
 // and the book under it falls back, darker and out of focus. Its tape and its slip are stuck to the page and stay
 // there. A click anywhere, or a key, lays it back. `card` is the print's white card (`.pcard`) with its picture.
+// `most`: how wide it may become, for a small thing seen many times its size. It is then built at that size and shown
+// smaller, so that it is sharp all the way up.
 let held = null
 
 // On a phone what is written on a page is enlarged with `zoom`, and Safari measures such an element in its own
@@ -17,11 +19,11 @@ function zoomed(el) {
   return z
 }
 
-export function takeUp(card, from) {
+export function takeUp(card, from, most) {
   const img = card.querySelector("img"), on = card.parentElement
   if (held || !img?.getAttribute("src")) return
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches
-  const w = on.offsetWidth, h = on.offsetHeight
+  const k = most ? most / on.offsetWidth : 1, w = on.offsetWidth * k, h = on.offsetHeight * k
   // Where it lies on the screen: its middle, its lean, and how large the book is shown.
   const lies = () => {
     const r = on.getBoundingClientRect(), lean = parseFloat(getComputedStyle(on).rotate) || 0, a = (Math.abs(lean) * Math.PI) / 180, z = zoomed(on)
@@ -34,7 +36,8 @@ export function takeUp(card, from) {
   const dim = document.createElement("span"); dim.className = "dim"
   const hold = document.createElement("span"); hold.className = "hold"
   hold.style.cssText = `width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;transform:${lies()}`
-  const copy = document.createElement("span"); copy.className = "pcard"; copy.style.clipPath = card.style.clipPath
+  hold.style.setProperty("--k", k)
+  const copy = document.createElement("span"); copy.className = card.className; copy.style.clipPath = card.style.clipPath
   const pic = new Image(); pic.src = img.src; pic.alt = ""; pic.draggable = false
   copy.append(pic); hold.append(copy); veil.append(dim, hold)
   if (still) veil.classList.add("still")
@@ -42,7 +45,7 @@ export function takeUp(card, from) {
   card.style.visibility = "hidden"
 
   const raise = () => {
-    const edge = Math.max(14, Math.min(innerWidth, innerHeight) * 0.045), z = Math.min((innerWidth - 2 * edge) / w, (innerHeight - 2 * edge) / h)
+    const edge = Math.max(14, Math.min(innerWidth, innerHeight) * 0.045), z = Math.min((innerWidth - 2 * edge) / w, (innerHeight - 2 * edge) / h, most ? 1 : Infinity)
     hold.style.transform = `translate(${innerWidth / 2}px, ${innerHeight / 2}px) rotate(${lean < 0 ? 0.5 : -0.5}deg) scale(${z})`
   }
   void hold.offsetWidth
